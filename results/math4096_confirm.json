@@ -1,0 +1,128 @@
+{
+ "prereg": "prereg/math4096.md",
+ "alpha": 0.05,
+ "m": 2,
+ "correction": "holm",
+ "missing": [],
+ "problems": [],
+ "variants": {
+  "4-bit": {
+   "solved_2048": 239,
+   "solved_4096": 304,
+   "cut_2048": 169,
+   "cut_4096": 91,
+   "continued_became_right": 65,
+   "continued_became_wrong": 0,
+   "prefix_not_2048": 0,
+   "new_tokens_mean": 1502.3550295857988
+  },
+  "all-3bit": {
+   "solved_2048": 207,
+   "solved_4096": 272,
+   "cut_2048": 193,
+   "cut_4096": 133,
+   "continued_became_right": 65,
+   "continued_became_wrong": 0,
+   "prefix_not_2048": 0,
+   "new_tokens_mean": 1719.6476683937824
+  },
+  "88:21": {
+   "solved_2048": 242,
+   "solved_4096": 311,
+   "cut_2048": 162,
+   "cut_4096": 91,
+   "continued_became_right": 69,
+   "continued_became_wrong": 0,
+   "prefix_not_2048": 1,
+   "new_tokens_mean": 1512.537037037037
+  },
+  "72:24": {
+   "solved_2048": 238,
+   "solved_4096": 307,
+   "cut_2048": 163,
+   "cut_4096": 89,
+   "continued_became_right": 70,
+   "continued_became_wrong": 1,
+   "prefix_not_2048": 1,
+   "new_tokens_mean": 1443.9570552147238
+  }
+ },
+ "disaster": false,
+ "tests": [
+  {
+   "hypothesis": "H1",
+   "first": "all-3bit",
+   "second": "4-bit",
+   "b": 16,
+   "c": 48,
+   "sided": "one",
+   "p": 3.866538440643513e-05,
+   "predicted": "first fewer",
+   "p_holm": 3.866538440643513e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "first": "88:21",
+   "second": "all-3bit",
+   "b": 48,
+   "c": 9,
+   "sided": "two",
+   "p": 1.520195229143262e-07,
+   "predicted": "first more",
+   "p_holm": 3.040390458286524e-07,
+   "verdict": "confirmed"
+  }
+ ],
+ "non_inferiority": [
+  {
+   "hypothesis": "H2",
+   "variant": "88:21",
+   "b": 21,
+   "c": 14,
+   "difference": 0.0175,
+   "ci95": [
+    -0.01143801608611067,
+    0.04643801608611067
+   ],
+   "margin": -0.05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "variant": "72:24",
+   "b": 22,
+   "c": 19,
+   "difference": 0.0075,
+   "ci95": [
+    -0.023866698503349056,
+    0.038866698503349055
+   ],
+   "margin": -0.05,
+   "verdict": "confirmed"
+  }
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/math4096_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-11-27_qwen_math_more",
+    "sha256": "5b329f63ebee24ffabf0fe5f2db04257cbbc1f9b8c955dad83608dc26a745252"
+   },
+   {
+    "path": "runs/2026-12-01_qwen_math4096",
+    "sha256": "c5c617bdeb1e59ecc81d3f7205f96897a7018151ed28b9b965aff511fab59cc3"
+   }
+  ],
+  "commit": "1fa8c2eb4dd8c7f990278119dc5dbc8ce6059273",
+  "now": "2026-12-02T14:07:11+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/math4096.md",
+  "osaudit": "0.7.0"
+ }
+}

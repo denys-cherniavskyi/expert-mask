@@ -1,0 +1,486 @@
+{
+ "prereg": "prereg/kl100.md",
+ "alpha": 0.05,
+ "m": 25,
+ "correction": "holm",
+ "old_requests_largest_difference": 0.0,
+ "missing": [],
+ "disaster": false,
+ "tests": [
+  {
+   "hypothesis": "H1",
+   "set": "chat",
+   "first": "4/2 hot=64 mask=set:chat",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.0643071075839301,
+   "kl_second": 0.1341086613635222,
+   "mean_difference": -0.06980155377959212,
+   "first_less_in": 66,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H1",
+   "set": "humaneval",
+   "first": "4/2 hot=64 mask=set:humaneval",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.019973064740770496,
+   "kl_second": 0.02609958974411711,
+   "mean_difference": -0.0061265250033466145,
+   "first_less_in": 56,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H1",
+   "set": "mbpp",
+   "first": "4/2 hot=64 mask=set:mbpp",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.01744941543787718,
+   "kl_second": 0.05205440868933996,
+   "mean_difference": -0.034604993251462775,
+   "first_less_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H1",
+   "set": "gsm8k",
+   "first": "4/2 hot=64 mask=set:gsm8k",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.01288609330697606,
+   "kl_second": 0.05367263489713271,
+   "mean_difference": -0.040786541590156655,
+   "first_less_in": 74,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H1",
+   "set": "agent",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.014889248373607795,
+   "kl_second": 0.13145534108082454,
+   "mean_difference": -0.11656609270721674,
+   "first_less_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H2",
+   "set": "chat",
+   "first": "4/2 hot=64 mask=set:chat",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.0643071075839301,
+   "kl_second": 0.13686874795084197,
+   "mean_difference": -0.07256164036691189,
+   "first_less_in": 60,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H2",
+   "set": "humaneval",
+   "first": "4/2 hot=64 mask=set:humaneval",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.019973064740770496,
+   "kl_second": 0.011071042008697986,
+   "mean_difference": 0.00890202273207251,
+   "first_less_in": 20,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H2",
+   "set": "mbpp",
+   "first": "4/2 hot=64 mask=set:mbpp",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.01744941543787718,
+   "kl_second": 0.019757713290552297,
+   "mean_difference": -0.00230829785267512,
+   "first_less_in": 43,
+   "p": 0.00992990070099299,
+   "predicted": "none",
+   "p_holm": 0.029789702102978967,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H2",
+   "set": "gsm8k",
+   "first": "4/2 hot=64 mask=set:gsm8k",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.01288609330697606,
+   "kl_second": 0.020971266211320956,
+   "mean_difference": -0.008085172904344896,
+   "first_less_in": 62,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H2",
+   "set": "agent",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.014889248373607795,
+   "kl_second": 0.039839756985505424,
+   "mean_difference": -0.024950508611897626,
+   "first_less_in": 74,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "set": "chat",
+   "first": "4/2/0 hot=88 warm=21 mask=set:chat+se",
+   "second": "4/2 hot=64 mask=set:chat",
+   "requests": 75,
+   "kl_first": 0.05117675472982228,
+   "kl_second": 0.0643071075839301,
+   "mean_difference": -0.013130352854107817,
+   "first_less_in": 62,
+   "p": 0.1033389666103339,
+   "predicted": "none",
+   "p_holm": 0.2066779332206678,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H3",
+   "set": "humaneval",
+   "first": "4/2/0 hot=88 warm=21 mask=set:humaneval+se",
+   "second": "4/2 hot=64 mask=set:humaneval",
+   "requests": 75,
+   "kl_first": 0.006108939545035052,
+   "kl_second": 0.019973064740770496,
+   "mean_difference": -0.013864125195735445,
+   "first_less_in": 71,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "set": "mbpp",
+   "first": "4/2/0 hot=88 warm=21 mask=set:mbpp+se",
+   "second": "4/2 hot=64 mask=set:mbpp",
+   "requests": 75,
+   "kl_first": 0.007927764472551644,
+   "kl_second": 0.01744941543787718,
+   "mean_difference": -0.009521650965325534,
+   "first_less_in": 73,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "set": "gsm8k",
+   "first": "4/2/0 hot=88 warm=21 mask=set:gsm8k+se",
+   "second": "4/2 hot=64 mask=set:gsm8k",
+   "requests": 75,
+   "kl_first": 0.004855034895396481,
+   "kl_second": 0.01288609330697606,
+   "mean_difference": -0.008031058411579578,
+   "first_less_in": 72,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "set": "agent",
+   "first": "4/2/0 hot=88 warm=21 mask=set:agent+se",
+   "second": "4/2 hot=64 mask=set:agent",
+   "requests": 75,
+   "kl_first": 0.01061984375740091,
+   "kl_second": 0.014889248373607795,
+   "mean_difference": -0.004269404616206884,
+   "first_less_in": 64,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "set": "chat",
+   "first": "4/2/0 hot=72 warm=24 mask=set:chat+se",
+   "second": "4/2 hot=32 mask=set:chat",
+   "requests": 75,
+   "kl_first": 0.14110288502648471,
+   "kl_second": 0.16803231817980607,
+   "mean_difference": -0.026929433153321344,
+   "first_less_in": 58,
+   "p": 0.15169848301516986,
+   "predicted": "none",
+   "p_holm": 0.2066779332206678,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H4",
+   "set": "humaneval",
+   "first": "4/2/0 hot=72 warm=24 mask=set:humaneval+se",
+   "second": "4/2 hot=32 mask=set:humaneval",
+   "requests": 75,
+   "kl_first": 0.020505211980780588,
+   "kl_second": 0.042358249444393245,
+   "mean_difference": -0.02185303746361266,
+   "first_less_in": 70,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "set": "mbpp",
+   "first": "4/2/0 hot=72 warm=24 mask=set:mbpp+se",
+   "second": "4/2 hot=32 mask=set:mbpp",
+   "requests": 75,
+   "kl_first": 0.026540227215737105,
+   "kl_second": 0.05158184011777242,
+   "mean_difference": -0.025041612902035316,
+   "first_less_in": 72,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "set": "gsm8k",
+   "first": "4/2/0 hot=72 warm=24 mask=set:gsm8k+se",
+   "second": "4/2 hot=32 mask=set:gsm8k",
+   "requests": 75,
+   "kl_first": 0.012338103403647742,
+   "kl_second": 0.050848980322480204,
+   "mean_difference": -0.03851087691883246,
+   "first_less_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "set": "agent",
+   "first": "4/2/0 hot=72 warm=24 mask=set:agent+se",
+   "second": "4/2 hot=32 mask=set:agent",
+   "requests": 75,
+   "kl_first": 0.015444635183860859,
+   "kl_second": 0.0779999335606893,
+   "mean_difference": -0.06255529837682844,
+   "first_less_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H5",
+   "set": "chat",
+   "first": "4/2/0 hot=72 warm=24 mask=set:chat+se",
+   "second": "4/2/0 hot=85 warm=0 mask=set:chat+se",
+   "requests": 75,
+   "kl_first": 0.14110288502648471,
+   "kl_second": 0.24782006938010454,
+   "mean_difference": -0.10671718435361982,
+   "first_less_in": 64,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H5",
+   "set": "humaneval",
+   "first": "4/2/0 hot=72 warm=24 mask=set:humaneval+se",
+   "second": "4/2/0 hot=85 warm=0 mask=set:humaneval+se",
+   "requests": 75,
+   "kl_first": 0.020505211980780588,
+   "kl_second": 0.02812166753853186,
+   "mean_difference": -0.007616455557751275,
+   "first_less_in": 48,
+   "p": 1.999980000199998e-05,
+   "predicted": "none",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H5",
+   "set": "mbpp",
+   "first": "4/2/0 hot=72 warm=24 mask=set:mbpp+se",
+   "second": "4/2/0 hot=85 warm=0 mask=set:mbpp+se",
+   "requests": 75,
+   "kl_first": 0.026540227215737105,
+   "kl_second": 0.03793418064713478,
+   "mean_difference": -0.011393953431397676,
+   "first_less_in": 56,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H5",
+   "set": "gsm8k",
+   "first": "4/2/0 hot=72 warm=24 mask=set:gsm8k+se",
+   "second": "4/2/0 hot=85 warm=0 mask=set:gsm8k+se",
+   "requests": 75,
+   "kl_first": 0.012338103403647742,
+   "kl_second": 0.015098486685116465,
+   "mean_difference": -0.002760383281468724,
+   "first_less_in": 45,
+   "p": 0.0010399896001039989,
+   "predicted": "none",
+   "p_holm": 0.0041599584004159956,
+   "verdict": "no prediction"
+  },
+  {
+   "hypothesis": "H5",
+   "set": "agent",
+   "first": "4/2/0 hot=72 warm=24 mask=set:agent+se",
+   "second": "4/2/0 hot=85 warm=0 mask=set:agent+se",
+   "requests": 75,
+   "kl_first": 0.015444635183860859,
+   "kl_second": 0.031944427912433945,
+   "mean_difference": -0.016499792728573083,
+   "first_less_in": 66,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00024999750002499977,
+   "verdict": "confirmed"
+  }
+ ],
+ "hypotheses": {
+  "H1": {
+   "predicted_on": [
+    "chat",
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "confirmed_on": [
+    "chat",
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "not_confirmed_on": []
+  },
+  "H2": {
+   "predicted_on": [
+    "chat",
+    "gsm8k",
+    "agent"
+   ],
+   "confirmed_on": [
+    "chat",
+    "gsm8k",
+    "agent"
+   ],
+   "not_confirmed_on": []
+  },
+  "H3": {
+   "predicted_on": [
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "confirmed_on": [
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "not_confirmed_on": []
+  },
+  "H4": {
+   "predicted_on": [
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "confirmed_on": [
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "not_confirmed_on": []
+  },
+  "H5": {
+   "predicted_on": [
+    "chat",
+    "agent"
+   ],
+   "confirmed_on": [
+    "chat",
+    "agent"
+   ],
+   "not_confirmed_on": []
+  }
+ },
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/kl100_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-11-28_qwen_kl100",
+    "sha256": "b3891eefc399cb2b96c00ee5d0f84e7314a43639b5511692a84c094546397b51"
+   },
+   {
+    "path": "runs/2026-11-28_qwen_tiers_kl100",
+    "sha256": "4889826d5cad66644cbb5aff63f168fafae8fa1d7251d9f104403bf0aa3e564b"
+   },
+   {
+    "path": "runs/2026-11-28_qwen_more",
+    "sha256": "f566acaacc7720ccd0049b3bae1a442b269d5a6f0d14b17c9255b5c42b1a9029"
+   }
+  ],
+  "commit": "e257f08993c85af3fd5fe3f7afcfaf70be8e7dc4",
+  "now": "2026-11-28T20:28:01+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/kl100.md",
+  "osaudit": "0.7.0"
+ }
+}

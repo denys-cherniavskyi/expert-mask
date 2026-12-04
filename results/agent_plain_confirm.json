@@ -1,0 +1,107 @@
+{
+ "prereg": "prereg/agent_plain.md",
+ "alpha": 0.05,
+ "m": 4,
+ "correction": "holm",
+ "disaster": false,
+ "problems": [],
+ "tests": [
+  {
+   "test": "P1",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "all-3bit",
+   "requests": 75,
+   "kl_first": 0.01659617361923059,
+   "kl_second": 0.09403151591618855,
+   "mean_difference": -0.07743534229695798,
+   "first_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 3.999960000399996e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "test": "P2",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "4/2 hot=64 mask=all-sets",
+   "requests": 75,
+   "kl_first": 0.01659617361923059,
+   "kl_second": 0.04929630639652411,
+   "mean_difference": -0.03270013277729352,
+   "first_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 3.999960000399996e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "test": "P3",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "4/2 hot=64 mask=set:humaneval",
+   "requests": 75,
+   "kl_first": 0.01659617361923059,
+   "kl_second": 0.13106060375769932,
+   "mean_difference": -0.11446443013846874,
+   "first_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 3.999960000399996e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "test": "P4",
+   "first": "4/2 hot=64 mask=set:agent",
+   "second": "4/2 hot=64 mask=set:chat",
+   "requests": 75,
+   "kl_first": 0.01659617361923059,
+   "kl_second": 0.1124008014301459,
+   "mean_difference": -0.09580462781091531,
+   "first_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 3.999960000399996e-05,
+   "verdict": "confirmed"
+  }
+ ],
+ "kl_to_4bit": {
+  "4/2 hot=64 mask=set:agent | plain": 0.01659617361923059,
+  "4/2 hot=64 mask=set:agent | wrapped": 0.014889248373607795,
+  "4/2 hot=64 mask=all-sets | plain": 0.04929630639652411,
+  "4/2 hot=64 mask=all-sets | wrapped": 0.039839756985505424,
+  "all-3bit | plain": 0.09403151591618855,
+  "all-3bit | wrapped": 0.13145534108082454,
+  "4/2 hot=64 mask=set:humaneval | plain": 0.13106060375769932,
+  "4/2 hot=64 mask=set:chat | plain": 0.1124008014301459
+ },
+ "uniform_over_agent_mask": {
+  "plain": {
+   "mean_log_ratio": 1.7868489837579147,
+   "ratio_of_means": 5.665855158759657,
+   "issues": 75
+  },
+  "wrapped": {
+   "mean_log_ratio": 2.213654491314095,
+   "ratio_of_means": 8.8288769038092,
+   "issues": 75
+  }
+ },
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/agent_plain_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-12-01_qwen_agent_plain_kl",
+    "sha256": "258eec8d5cc6aee3720272eff238f40ef22f6ad6b8b6cb6d8ebbd9a46cd1b813"
+   }
+  ],
+  "commit": "54b061481b0a89f06ce18783d6981fba2721b909",
+  "now": "2026-12-01T09:01:09+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/agent_plain.md",
+  "osaudit": "0.7.0"
+ }
+}

@@ -1,0 +1,154 @@
+{
+ "prereg": "prereg/inkling64.md",
+ "alpha": 0.05,
+ "m": 5,
+ "correction": "holm",
+ "first_requests_against_32_hot": {
+  "chat": {
+   "first": 10,
+   "own_64": 0.029385456722229718,
+   "own_32": 0.07217228896915913,
+   "uniform_3": 0.056245551258325574,
+   "uniform_3_largest_relative_change": 0.0
+  },
+  "humaneval": {
+   "first": 10,
+   "own_64": 0.01107839187607169,
+   "own_32": 0.02796615883708,
+   "uniform_3": 0.022858992265537382,
+   "uniform_3_largest_relative_change": 0.0
+  },
+  "mbpp": {
+   "first": 10,
+   "own_64": 0.016153468331322075,
+   "own_32": 0.041531385853886604,
+   "uniform_3": 0.033229049481451514,
+   "uniform_3_largest_relative_change": 0.0
+  },
+  "gsm8k": {
+   "first": 10,
+   "own_64": 0.0037055925582535564,
+   "own_32": 0.010479707363992929,
+   "uniform_3": 0.012495290860533715,
+   "uniform_3_largest_relative_change": 0.0
+  },
+  "agent": {
+   "first": 10,
+   "own_64": 0.010985856084153056,
+   "own_32": 0.02263100929558277,
+   "uniform_3": 0.015118278004229069,
+   "uniform_3_largest_relative_change": 0.0
+  }
+ },
+ "missing": [],
+ "disaster": false,
+ "problems": [],
+ "tests": [
+  {
+   "hypothesis": "J1",
+   "set": "chat",
+   "own": "4/2 hot=64 mask=set:chat",
+   "other": "all-3bit",
+   "requests": 25,
+   "kl_own": 0.03285141091793776,
+   "kl_other": 0.04962875872850418,
+   "ratio_other_to_own": 1.5107040258476552,
+   "mean_difference": -0.016777347810566424,
+   "own_lower_in": 20,
+   "p": 0.0025599744002559976,
+   "predicted": "own lower",
+   "p_holm": 0.005119948800511995,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "J2",
+   "set": "humaneval",
+   "own": "4/2 hot=64 mask=set:humaneval",
+   "other": "all-3bit",
+   "requests": 25,
+   "kl_own": 0.014885293561965227,
+   "kl_other": 0.025149158407002686,
+   "ratio_other_to_own": 1.6895305626530335,
+   "mean_difference": -0.010263864845037461,
+   "own_lower_in": 24,
+   "p": 9.99990000099999e-06,
+   "predicted": "own lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "J3",
+   "set": "mbpp",
+   "own": "4/2 hot=64 mask=set:mbpp",
+   "other": "all-3bit",
+   "requests": 25,
+   "kl_own": 0.014123888351023198,
+   "kl_other": 0.0282789596170187,
+   "ratio_other_to_own": 2.0022078137547754,
+   "mean_difference": -0.014155071265995502,
+   "own_lower_in": 25,
+   "p": 9.99990000099999e-06,
+   "predicted": "own lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "J4",
+   "set": "gsm8k",
+   "own": "4/2 hot=64 mask=set:gsm8k",
+   "other": "all-3bit",
+   "requests": 25,
+   "kl_own": 0.005527268447913229,
+   "kl_other": 0.014465740006417037,
+   "ratio_other_to_own": 2.6171589353287965,
+   "mean_difference": -0.008938471558503807,
+   "own_lower_in": 24,
+   "p": 9.99990000099999e-06,
+   "predicted": "own lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "J5",
+   "set": "agent",
+   "own": "4/2 hot=64 mask=set:agent",
+   "other": "all-3bit",
+   "requests": 25,
+   "kl_own": 0.010043837148696184,
+   "kl_other": 0.017599634639918805,
+   "ratio_other_to_own": 1.7522819595102115,
+   "mean_difference": -0.00755579749122262,
+   "own_lower_in": 20,
+   "p": 0.03105968940310597,
+   "predicted": "own lower",
+   "p_holm": 0.03105968940310597,
+   "verdict": "confirmed"
+  }
+ ],
+ "confirmed_on": [
+  "chat",
+  "humaneval",
+  "mbpp",
+  "gsm8k",
+  "agent"
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/inkling64_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-12-01_inkling_64hot_kl",
+    "sha256": "35996b38bf665c95e08534abd0c750da82e6f770cbd46a047ba5450188bcd7a9"
+   }
+  ],
+  "commit": "1b59e66bbdf83f10a2c3de754f0e0fb6fc54904a",
+  "now": "2026-12-01T20:27:13+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/inkling64.md",
+  "osaudit": "0.7.0"
+ }
+}

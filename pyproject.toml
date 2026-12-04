@@ -1,0 +1,9 @@
+[project]
+name = "expert-mask"
+version = "1.0.0"
+description = "Per-workload expert masks for mixture-of-experts models: squeeze or drop rarely used experts at equal memory, with MLX"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

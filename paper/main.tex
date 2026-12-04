@@ -1,0 +1,529 @@
+% The arXiv version names its author (decided 2 Dec 2026); a double-blind submission puts \author{Anonymous} back.
+% Every number comes from a results file under ../runs/ or ../results/ (the pre-registered tests); its source is in a "% src:" comment next to it, and
+% ../scripts/audit.sh traces each one (osaudit.toml, paper/numbers_report.md). Numbers of other papers are checked
+% against those papers.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[numbers]{natbib}
+\usepackage{amsmath,booktabs,graphicx}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\labelitemi}{$\bullet$}
+\hypersetup{pdftitle={Squeeze or Drop? Per-Workload Expert Masks for Mixture-of-Experts Models on a Laptop}, pdfauthor={Denys Cherniavskyi}}
+
+\title{Squeeze or Drop? Per-Workload Expert Masks\\for Mixture-of-Experts Models on a Laptop}
+\author{Denys Cherniavskyi\\Independent researcher}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+On a laptop, much of the memory of a mixture-of-experts model goes to experts a given workload rarely uses. We build masks per workload from routing counts and compare two ways to shrink the rarely used experts at equal memory: squeezing them from 4 to 2 bits and dropping them. We test Qwen3-30B-A3B and OLMoE-1B-7B on five workloads and MATH, on a 32~GB Apple M1 Pro with MLX. At the memory of uniform 3 bits, keeping each workload's 64 most used of 128 experts per layer at 4 bits and the rest at 2 stays 1.3--8.8 times closer to the 4-bit model, whose weights its hot experts keep, than uniform 3 bits on every workload, in a pre-registered test on 75 new requests per workload. Against the BF16 model the lead is 1.4--1.9 times on every workload but HumanEval, in a registered repeat on new requests, and against uniform 3 bits rounded once from BF16 it is 1.2--1.5 times on three workloads of five. Whether dropping beats squeezing depends on the mask. Doing both, with the most used experts at 4 bits, the middle ones at 2 and the rarest dropped, stays within a pre-registered 5-point margin of the 4-bit model on 400 unseen MATH problems with a third less expert memory, also when the answers may run to 4096 tokens, while uniform 3 bits fall significantly behind. With 64 hot experts, a two-bank expert layer decodes at least as fast as 4 bits, alone and in batches of 16, but reads prompts slower. A calibrated quantizer that starts from BF16, oQ, is closer to BF16 than our masks made from the 4-bit file at the larger budget on both models; built the way oQ builds its checkpoints, the Qwen masks drift less than oQ on three workloads of five at that budget and on four at a tighter one, in KL. On a third model, Inkling 2 Mini, the workload's own mask also drifts less than uniform 3 bits at equal memory. Every number is traced to a released results file.
+% src: runs/2026-11-27_qwen_window2_summary.md ("Paired: 24, 48, 64 hot and 4/3 against uniform 3 bits"; "Equal bytes on all five workloads") (Sections 4 and 6);
+%      runs/2026-11-27_qwen_math_summary.md ("MATH level 5 accuracy"); runs/2026-11-27_qwen_code_summary.md (Section 8);
+%      results/kl100_confirm.json ("tests"); results/math600_confirm.json ("tests"; "non_inferiority")
+% src (last two sentences): results/kl100_confirm.json ("tests"); results/math600_confirm.json ("tests"; "non_inferiority"); results/inkling_confirm.json ("tests")
+% src (oQ): results/oq_olmoe_confirm.json ("tests"); results/olmoe_bf16_kl_confirm.json ("tests"); results/oq_qwen_confirm.json ("tests"); results/oq_calib_confirm.json ("tests")
+% src (BF16 and the agent wrapper): results/qwen_bf16_explore.json ("tests"); results/agent_plain_confirm.json ("tests"); results/qwen_bf16_rep_confirm.json ("hypotheses"; "new_requests_per_set"); results/mask_bf16_confirm.json ("tests")
+\end{abstract}
+\begin{center}\small Code: \url{https://github.com/denys-cherniavskyi/expert-mask}\\ Data: \url{https://huggingface.co/datasets/denys-cherniavskyi/expert-mask-data}\end{center}
+
+\section{Introduction}
+
+A mixture-of-experts (MoE) language model routes each token to a few experts, yet every expert has to stay in memory. On a laptop with 32~GB of unified memory it is this memory, not compute, that decides which models run. Two lines of work shrink the experts a workload leaves idle. \emph{Pruning} drops them, usually with a mask calibrated on samples of the workload or domain~\cite{lu2024not,dong2025domainspecific,pei2025premoe,lasby2025reap}; DEP~\cite{koo2026dynamic} predicts such a mask from the prompt with a small model. \emph{Mixed precision} keeps the experts and gives the important ones more bits~\cite{yang2026alphaq}, and ProQuant~\cite{chen2026proquant} lets the allocation drop an expert (0 bits) instead of keeping it at 1 bit; DynaExq~\cite{chu2025dynamic} keeps the experts the router uses most at high precision and the rest at low precision under a GPU memory budget.
+
+We ask a narrow question between the two. If the experts a workload uses most stay at 4 bits and the others are requantized to 2 or 3 bits instead of dropped, how close does the model stay to its 4-bit self at equal memory? How does a mask built for the workload compare with uniform low-bit quantization and with masks built for another workload, for all workloads together, or at random? And how does squeezing compare with dropping as the budget shrinks until the model breaks?
+
+We study two open MoE models, OLMoE-1B-7B~\cite{olmoe} (64 experts per layer) and Qwen3-30B-A3B~\cite{yang2025qwen3} (128 experts per layer), on five workloads (chat, two code sets, math word problems and prompts of a software agent), on a 32~GB Apple M1 Pro with MLX~\cite{mlx2023}, with a rented GPU for the parts of Qwen that need its BF16 weights. Our contributions are:
+\begin{enumerate}
+\item the full own / other / all-workload / random mask table at equal memory, with cold experts at 2--3 bits rather than removed, measured on the models' own answers for all five workloads, on two models side by side (Section~\ref{sec:twoprec}, Appendix~\ref{sec:sets});
+\item squeeze against drop at equal memory on every workload and with every mask, taken until the model breaks, with the super experts of Qwen3-30B-A3B~\cite{su2025unveiling} controlled for: dropping wins with the workload's own mask on three workloads of five, squeezing with most other masks (Section~\ref{sec:drop});
+\item squeeze and drop together on lines of equal memory: the most used experts at 4 bits, the middle ones at 2 bits and the rarest dropped drift less than squeezing alone on every workload but chat and no more than dropping alone, and with a third less expert memory than 4 bits stay within a pre-registered 5-point margin of 4 bits on unseen MATH problems, with no difference shown on code (Section~\ref{sec:tiers});
+\item a two-bank expert layer in MLX, with memory and speed measured on the laptop (Section~\ref{sec:impl});
+\item registered comparisons with a calibrated quantizer that starts from BF16, oQ, at equal memory on both models and against the BF16 model: oQ wins over our masks made from the 4-bit file at the larger budget; at a tight budget our masks are closer by KL on most workloads but not ahead in MATH accuracy on Qwen; calibrating oQ on our workload requests improves it on four workloads of five; and on Qwen, masks built from BF16 the way oQ builds its checkpoints drift less than oQ on three workloads of five at the larger budget and on four at the tight one (Section~\ref{sec:oq});
+\item a check of the main Qwen comparisons against the BF16 model and against uniform 3 bits rounded once from BF16, exploratory on the first new requests and repeated as a registered test on further ones: against BF16 every predicted comparison holds but the own mask against uniform 3 bits on HumanEval, and against the baseline rounded once the own mask's lead holds on three workloads of five (Section~\ref{sec:oq}).
+\end{enumerate}
+The KL comparisons were made on 25 requests per workload, the same the masks were picked on; we registered them as hypotheses and tested them on 75 new requests per workload, and every comparison registered in that test holds (a replication: the hypotheses are the comparisons the first 25 requests suggested). A second registration, on 400 new MATH problems, confirms four of its five accuracy hypotheses, and all four again when the answers may run to 4096 tokens instead of 2048. A third, made before a third model with looped layers, Inkling 2 Mini, was downloaded, confirms that its own masks drift less than random and all-workload masks, and a fourth that the agent mask keeps its lead when the agent's issues are asked without the agent's wrapper (Section~\ref{sec:confirm}). Two more, run on a rented GPU, repeat the BF16 comparisons on new requests and test masks built from BF16 against oQ (Section~\ref{sec:oq}).
+
+\section{Related Work}
+
+\paragraph{Workload masks for pruning.} Dropping the experts a task or domain does not use is established: Chen et al.~\cite{chen2022taskspecific} prune experts for one downstream task while fine-tuning a Switch Transformer, progressively dropping those with the lowest accumulated gate score until one expert per MoE layer remains; the single-expert model keeps most of the gain of the full MoE on GLUE and SQuAD, and gate scores select better experts than routing counts. NAEE~\cite{lu2024not} searches expert subsets of Mixtral on C4 or MATH calibration text and finds MATH calibration better for GSM8K; EASY-EP~\cite{dong2025domainspecific} scores experts on 25 demonstrations with the model's own answers and compares a domain's mask with masks of other domains and with a mixed-domain mask; PreMoE~\cite{pei2025premoe} compiles domain specialists and a mixed generalist and finds that 5--10 calibration samples per domain nearly suffice; REAP~\cite{lasby2025reap} calibrates on about a thousand domain-specific or general samples. All four find routing frequency alone a weak criterion, most clearly when half of the experts are removed. DEP~\cite{koo2026dynamic} trains a 0.5B encoder to output a per-request pruning mask for Qwen3-30B-A3B. All of these remove experts; we keep them at lower precision.
+% Claims about other papers checked against the papers on 27 Nov 2026: paper/claims.md.
+
+\paragraph{Mixed precision per expert.} Bit allocation across experts from calibration statistics such as routing frequency and quantization error is common: EdgeMoE~\cite{yi2023edgemoe} lowers to INT2 the experts whose quantization costs least on the target task's validation data, within a tolerated accuracy loss; QuantMoE-Bench~\cite{li2024quantmoe} gives the most used experts 4 bits and the rest 2, a small gain over random experts on Mixtral and a larger one on DeepSeek-MoE; and MC-MoE~\cite{huang2025mixture} allocates 1 to 3 bits per expert by integer programming over access frequency, routing weight and quantization loss on C4, and prunes experts per token at run time (see also the methods compared by AlphaQ~\cite{yang2026alphaq} and ProQuant~\cite{chen2026proquant}); AlphaQ itself needs no calibration data and allocates bits from the heavy-tailed spectra of the weights, and ProQuant divides its routing-weighted error by the activation count to remove frequency. Closest to us, DynaExq~\cite{chu2025dynamic} keeps hot experts at high precision and cold ones at INT4/INT2 under a memory budget, with the hot set updated online, and shows that the most used experts of Qwen3-30B-A3B differ between text, GSM8K and HumanEval. DuoRate~\cite{duorate} stores all experts at one rate and calibrates per-workload \emph{read} rates. DyMoE~\cite{huang2026dymoe} decides at run time which routed experts are critical, keeps them at 4 bits and runs the others at 2 bits or skips them; on Qwen3-30B-A3B skipping is no worse than 2 bits on MMLU, CMMLU and GSM8K at the same share of critical experts (skipping moves fewer bytes, so the memory is not equal), while on Mixtral-8x7B 2 bits are better. Half the Experts~\cite{jha2026half} and REAP compare pruning with quantization at equal memory. Changing precision per token is covered by HOBBIT~\cite{tang2024hobbit}, which loads a separate low-precision copy of a less important expert on a cache miss, and, with nested formats whose low-precision weights are a prefix of the high-precision ones, by MatMoE~\cite{wei2026matmoe}, DPA-MoE~\cite{kim2026dpa} and PagedMoE~\cite{pagedmoe}. We add a fixed per-workload mask chosen offline, the own/other/all/random comparison at equal memory, and both squeeze and drop on one curve.
+
+\paragraph{Specialization.} Workload-dependent hot sets are reported by the works above. Against strong specialization, a domain-invariant ``standing committee'' of a few experts holds much of the router weight in OLMoE and Qwen3-30B-A3B~\cite{wang2026illusion}, and expert skew within a request largely disappears across many requests~\cite{xue2024moe}. A single prompt template per workload can fake workload locality~\cite{zhang2026reproducible}; we come back to this in Section~\ref{sec:twoprec}.
+
+\paragraph{Apple silicon.} An MLX system for a large MoE on a MacBook sets expert precision per layer~\cite{li2026deepinfer}; llama.cpp benchmarks cover pruning and GGUF quantization on an M1 Max~\cite{benazir2026benchmarking}. The MLX server oMLX~\cite{omlx} ships oQ, a mixed-precision quantizer that allocates bits over all matrices of the model from the BF16 weights and calibration texts; we compare with it in Section~\ref{sec:oq}. We found no two-precision expert layer in MLX.
+
+\paragraph{Evaluation.} Accuracy hides answer flips~\cite{dutta2024accuracy}; quantization hurts hard problems more~\cite{liu2025quantization,lian2026quantization} and can lengthen reasoning, already at 4 bits in \citet{lian2026quantization} but only under aggressive quantization, mostly of small models, in \citet{liu2025quantization}. KL to the reference over the top-$k$ tokens plus a rest bucket is used by \citet{orr2025optimal} and \citet{felicio2026how}; it measures how far a model moves from the reference rather than in which direction, and among near-baseline quantizations it does not rank task quality~\cite{nikolic2026displacement}. We test degradation with the exact McNemar test as recommended by \citet{kubler2026llms}.
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Models.} \texttt{mlx-community/OLMoE-1B-7B-0125-Instruct-4bit} (16 MoE layers, 64 experts, 8 per token) and \texttt{mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit} (48 MoE layers, 128 experts, 8 per token), both 4-bit MLX checkpoints with groups of 64, i.e.\ 4.5 bits per weight with scales and offsets.
+% src: runs/2026-11-25_olmoe/report.md, runs/2026-11-26_qwen/report.md (layers, experts); revisions in runs/*/meta.json
+The 4-bit model is our reference: we measure damage on top of 4 bits, not against BF16, which does not fit in memory for Qwen.
+
+\paragraph{Workloads.} Five sets of 50 prompts from open datasets: first user turns of OpenAssistant~\cite{kopf2023openassistant} (chat), HumanEval~\cite{chen2021evaluating}, MBPP~\cite{austin2021program}, the GSM8K test split~\cite{cobbe2021training}, and SWE-bench Lite~\cite{jimenez2024swebench} tasks in the system prompt of mini-swe-agent~\cite{minisweagent,yang2024sweagent}. Answers are greedy, up to 512 tokens. Within each set, the first 25 requests pick the masks and the last 25 are evaluated. Licenses and the compute used are listed in Appendix~\ref{app:setup}.
+\paragraph{Recording.} We record the experts chosen for every token in prefill and decode directly at the expert layer of mlx-lm~\cite{mlxlm}, so the routing is the model's own. Reconstructing it from router scores would be wrong in 4.7--6.3\% of (token, layer) cells on Qwen.
+% src: runs/2026-11-26_qwen_queue.log (scripts/check_real_model.py: recorded experts are the top-8 of the router logits in 93.71–95.26% of cells)
+
+\paragraph{Variants.} A \emph{mask} is, per layer, the experts used most on the answers of the picking requests (each request weighted equally). In a 4/$c$ variant the mask's experts keep their 4-bit weights bit for bit and the others are requantized to $c$ bits ($c=2$: 2.5 bits per weight; $c=3$: 3.5); $c=0$ removes them, and the router picks among the kept experts only (their scores are set to $-\infty$ before the softmax). Uniform variants requantize every expert. Masks: the workload's own (\texttt{set}), another workload's, all workloads together (\texttt{all-sets}), random (seeded), and two sensitivity-based masks (Section~\ref{sec:sens}).
+
+\paragraph{Measures.} \emph{KL}: we feed each evaluated request with the 4-bit model's own answer through every variant and average $\mathrm{KL}(\text{4-bit}\,\|\,\text{variant})$ over answer tokens. It is computed on the reference's top-128 tokens plus one bucket for the rest, as in \citet{orr2025optimal}; merging tokens can only lower the KL, so this is a lower bound of the full KL. On OLMoE the 128 tokens hold 99.78\% of the probability, the bound is 0.5\% below the exact KL on average and the order of variants is the same; on Qwen3-30B-A3B they hold 99.96\%, and for the BF16 OLMoE 99.81\%, where the exact KL was not checked. Because hot experts keep the 4-bit weights bit for bit, KL to the 4-bit model counts only the damage to cold experts and favours masks over uniform requantization by construction; in Section~\ref{sec:oq} the BF16 model is also a reference, on both models, and the main Qwen comparisons are repeated against it.
+% src: runs/2026-11-26_e3_kl_topk_check/results.jsonl (4-bit row: topk_mass); runs/2026-11-26_e3_kl_topk_check/check.txt (scripts/topk_check.py against the exact run runs/2026-11-26_e3_kl)
+%      runs/2026-11-26_qwen_e3_kl/results.jsonl (4-bit row: topk_mass); runs/2026-12-01_olmoe_bf16_kl/results.jsonl (4-bit row: topk_mass of the BF16 reference)
+A lower KL means behaviour closer to the 4-bit model, not necessarily better answers~\cite{nikolic2026displacement}. The unit for statistics is the request: paired differences between variants on the same 25 requests, 95\% bootstrap intervals over requests, sign-flip permutation tests, Holm correction~\cite{holm1979simple} within a table. KL of different workloads is never compared. \emph{Accuracy}: GSM8K problems the masks never saw, zero-shot, greedy, last boxed number; Wilson intervals~\cite{wilson1927probable} per variant, exact McNemar tests~\cite{mcnemar1947note} on pairs (one-sided against 4-bit~\cite{kubler2026llms}), and the number of answers cut at 512 tokens.
+
+\section{Two Precisions at Equal Memory}
+\label{sec:twoprec}
+
+Appendix~\ref{sec:sets} shows why the masks are built per workload: one OLMoE answer already touches almost every expert of a layer, and the workload, not the prompt, decides which experts are used most. On OLMoE, the GSM8K mask at 3.5 bits per expert weight solves about as many unseen GSM8K problems as 4 bits and more than uniform 3 bits, but on 300 problems neither difference is significant (Appendix~\ref{app:olmoe}).
+% src: runs/2026-11-26_e3_summary.md, GSM8K table and pairs
+
+\paragraph{Qwen: accuracy is saturated, KL is not.} On GSM8K every Qwen variant, from all experts at 2 bits to 4 bits, solves 90.0--93.0\% of 300 problems, and no pair differs significantly.
+% src: runs/2026-11-26_qwen_e3_summary.md, GSM8K table (0.900–0.930) and pairs (smallest p = 0.143)
+With 300 problems this means little: by the asymptotic power formula of \citet{kubler2026llms} (their Eq.~11), a 2-point difference with 10\% discordant answers is detected by a one-sided test at $\alpha = 0.05$ with probability of only about 0.3. We therefore compare the variants by KL (Table~\ref{tab:qwen}). With 64 of 128 experts hot, the variant has the memory of uniform 3 bits (12.68~GB of expert tables against 16.31~GB at 4 bits) and stays closer to the 4-bit model on all five workloads, from 1.6 times on chat to 8.8 times on the agent prompts (KL of uniform 3 bits over KL of the mask; Holm-corrected $p \le 0.015$).
+% src: runs/2026-11-27_qwen_window2_summary.md ("Own mask by number of hot experts"; "Quality against memory"; "Paired: 24, 48, 64 hot and 4/3 against uniform 3 bits": ratio column 1.64–8.76); runs/2026-11-28_mcnemar_power.txt (scripts/power_check.py; paper/claims.md)
+
+\begin{table}[t]
+\centering
+\caption{Qwen3-30B-A3B: $\mathrm{KL}(\text{4-bit}\,\|\,\text{variant})$ per answer token, mean over the 25 evaluated requests of each workload. ``Wins'': requests where the own mask at 64 hot drifts less than uniform 3 bits.}
+\label{tab:qwen}
+\begin{tabular}{lrrrrrr}
+\toprule
+variant & GB & chat & HumanEval & MBPP & GSM8K & agent \\
+\midrule
+all experts 2 bits & 9.06 & 0.505 & 0.096 & 0.174 & 0.171 & 0.368 \\
+own mask, 32 hot, rest 2 bits & 10.87 & 0.209 & 0.040 & 0.052 & 0.044 & 0.080 \\
+all experts 3 bits & 12.68 & 0.132 & 0.031 & 0.049 & 0.046 & 0.134 \\
+own mask, 64 hot, rest 2 bits & 12.68 & 0.080 & 0.018 & 0.019 & 0.012 & 0.015 \\
+\midrule
+wins of own@64 over 3 bits & & 19/25 & 22/25 & 24/25 & 23/25 & 25/25 \\
+\bottomrule
+\end{tabular}
+% src: runs/2026-11-27_qwen_window2_summary.md (budget table) and runs/2026-11-26_qwen_e3_summary.md (wins)
+\end{table}
+
+\paragraph{Whose mask.} The own mask beats one mask of all workloads on chat, GSM8K and agent at both budgets (bootstrap intervals exclude zero), and a random mask everywhere. On code, the MBPP mask is the best mask for HumanEval too (KL 0.027 against 0.040 for HumanEval's own at 32 hot), so the code workload rather than the set's template sets the mask. On new requests the own mask's lead on chat, GSM8K and agent holds, and on HumanEval the mask of all workloads drifts less than the own one (Section~\ref{sec:confirm}).
+% src: runs/2026-11-26_qwen_e3_summary.md (pairs, best mask per set); runs/2026-11-26_qwen_e3_kl/results.jsonl
+For GSM8K and the agent prompts each set has one template, and part of the own mask's advantage may be the template~\cite{zhang2026reproducible}; Section~\ref{sec:hard} tests the GSM8K mask on a different math set and with the other set's instruction appended, and Section~\ref{sec:confirm} asks the agent issues without their wrapper.
+
+Under a memory budget the frequency of use is the main signal and a measured sensitivity of each expert only a correction (Appendix~\ref{sec:sens}).
+
+\section{Squeeze versus Drop, until It Breaks}
+\label{sec:drop}
+
+We take the GSM8K mask down from 64 to 8 hot experts per layer and either squeeze the cold experts to 2 bits or drop them, and score KL on the 25 GSM8K requests and accuracy on GSM8K problems 50--149 (Figure~\ref{fig:bytes}).
+\input{fig_bytes}
+% fig_bytes.tex is generated: python scripts/bytes_figure.py > paper/fig_bytes.tex. Not compiled yet (no LaTeX on this machine).
+
+\paragraph{Super experts first.} Qwen3-30B-A3B has three super experts that the model breaks without~\cite{su2025unveiling}; our frequency masks keep at most one of them. Keeping all three changes removal a lot and squeezing hardly at all (Appendix~\ref{app:super}), so every removal below keeps them unless stated.
+
+\paragraph{The own mask moves the break point.} Squeezed to 2 bits, even 8 hot experts keep 88--91 of 100 problems, own or random mask alike. Dropped, the model breaks: with 32 hot experts the own mask solves 61 problems and a random mask 1 ($b=60$, $c=0$, McNemar $p=2.4\cdot10^{-17}$); at 16 hot, measured without the super experts, both solve at most 1. Breaking shows in length first: answers that hit the 512-token limit grow from 5 of 100 at 4 bits to 34 with the own mask and 78 with a random one at 32 hot.
+% src: runs/2026-11-27_qwen_window2_summary.md ("GSM8K, problems 50–149, growing damage": accuracy and McNemar tables)
+
+\paragraph{At equal bytes, dropping wins with the right mask.} Dropping saves more memory per expert, so the fair comparison is at equal bytes (Table~\ref{tab:bytes}). With the own mask, dropping all but 85 experts drifts three times less than keeping 32 hot and squeezing the rest (KL 0.014 against 0.044, 25 of 25 requests), and dropping all but 71 drifts three times less than every expert at 2 bits (0.055 against 0.171). This matches the low-bit regime of REAP~\cite{lasby2025reap} (App.~E) and Half the Experts~\cite{jha2026half}, where a pruned model at 4--5 bits beats or matches the full model quantized to 2 bits at equal size on code benchmarks; both also find that quantizing the full model is at least as good as pruning when it fits at 4 bits (REAP) or at 3 bits and more (Half the Experts), which we do not test at equal bytes. With a random mask it is the other way round: dropping 0.232, squeezing 0.116. Squeezing is the insurance against a wrong mask.
+% src: runs/2026-11-27_qwen_window2_summary.md (quality against memory; equal-bytes pairs)
+\paragraph{On all five workloads, dropping pays only with the right mask.} Table~\ref{tab:drop5} repeats the comparison at 10.83 against 10.87~GB of expert tables for every mask on every workload. With the workload's own mask, dropping drifts significantly less on HumanEval, GSM8K and the agent prompts, is level on MBPP and worse on chat, though not significantly. With another workload's mask or a random one, dropping drifts significantly more in 20 of the 25 cells (Holm over the table): the GSM8K mask, for example, drifts 0.561 on HumanEval when dropping against 0.063 when squeezing. Only the code masks on the other code set, the MBPP mask on GSM8K and the agent mask on code are level. One mask for all workloads drops as well as it squeezes, except on chat. At 9.05~GB, dropping with the own mask also drifts less than every expert at 2 bits on every workload but chat (agent: 0.063 against 0.368). On these 25 requests per workload (exploratory), the answer to the title thus depends on the mask: dropping is the better use of memory with the workload's own mask, squeezing the safer one when the mask may belong to another workload, and with one mask of all workloads the two are level except on chat. Chat, whose answers spread over many experts, is better squeezed in both cases.
+% src: runs/2026-11-27_qwen_window2_summary.md ("Equal bytes on all five workloads"); runs/2026-11-27_qwen_equal_bytes/results.jsonl; runs/2026-11-26_qwen_e3_kl/results.jsonl
+% DyMoE (Related Work) compares skip and 2 bits at an equal share of critical experts, not at equal memory, so its result is not directly comparable.
+
+\begin{table}[t]
+\centering
+\caption{Qwen3-30B-A3B at equal memory: KL per answer token when dropping all but 85 experts per layer (super experts kept, 10.83~GB) against keeping 32 hot and squeezing the rest to 2 bits (10.87~GB). ``Other'': range over the four masks of the other workloads.}
+\label{tab:drop5}
+\begin{tabular}{lrrrrr}
+\toprule
+mask & chat & HumanEval & MBPP & GSM8K & agent \\
+\midrule
+own, drop & 0.303 & 0.027 & 0.036 & 0.014 & 0.035 \\
+own, squeeze & 0.209 & 0.040 & 0.052 & 0.044 & 0.080 \\
+other, drop & 0.747--1.219 & 0.027--0.561 & 0.075--0.619 & 0.084--0.432 & 0.315--1.368 \\
+other, squeeze & 0.285--0.403 & 0.027--0.073 & 0.088--0.119 & 0.081--0.130 & 0.195--0.322 \\
+all workloads, drop & 0.511 & 0.031 & 0.083 & 0.061 & 0.113 \\
+all workloads, squeeze & 0.294 & 0.030 & 0.057 & 0.058 & 0.126 \\
+random, drop & 0.692 & 0.148 & 0.269 & 0.232 & 0.562 \\
+random, squeeze & 0.375 & 0.070 & 0.125 & 0.116 & 0.271 \\
+\bottomrule
+\end{tabular}
+% src: computed from runs/2026-11-27_qwen_equal_bytes/results.jsonl and runs/2026-11-26_qwen_e3_kl/results.jsonl (means over the 25 requests of each set)
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Qwen3-30B-A3B, KL on the 25 GSM8K requests at equal memory of the expert tables. Removal keeps the three super experts.}
+\label{tab:bytes}
+\begin{tabular}{lrrr}
+\toprule
+memory of experts & squeeze (cold at 2 bits) & drop, own mask & drop, random mask \\
+\midrule
+9.05--9.06 GB & all at 2 bits: 0.171 & 71 hot: 0.055 & 71 hot: 0.583 \\
+10.83--10.87 GB & 32 hot, own: 0.044; random: 0.116 & 85 hot: 0.014 & 85 hot: 0.232 \\
+\bottomrule
+\end{tabular}
+% src: runs/2026-11-27_qwen_window2_summary.md, quality against memory
+\end{table}
+
+\section{A Harder Set}
+\label{sec:hard}
+
+On GSM8K every Qwen3-30B-A3B variant solves 90--93\% of the problems, even with every expert at 2 bits, so accuracy there cannot tell the masks apart. We add level-5 problems of MATH~\cite{hendrycks2021measuring}, the hardest level, chosen by level and not by whether the 4-bit model solves them. The prompt asks the model to reason step by step and to put the answer in \texttt{\textbackslash boxed\{\}}. We record 50 such problems with the 4-bit model up to 1024 tokens: 25 build the MATH mask, the other 25 are scored, with the seven subjects mixed in both halves. The GSM8K mask is the one of the previous sections. A mask from GSM8K on MATH also tests whether the own-mask gain comes from the kind of task or from one prompt template, a threat raised for expert caching by~\citet{zhang2026reproducible}.
+% src: runs/2026-11-27_qwen_math/outputs.jsonl, runs/2026-11-27_qwen_math_kl/meta.json (pick, evaluate), data/prompts/math.jsonl
+
+\paragraph{The neighbouring mask gives only part of the gain.} Table~\ref{tab:math} gives KL on the 25 scored MATH requests. At 64 hot experts with the rest at 2 bits, the MATH mask drifts 0.009, the GSM8K mask 0.026 and a random mask 0.062; every expert at 3 bits, with the same bytes, drifts 0.037. The MATH mask beats the GSM8K mask on 24 of 25 requests. The GSM8K mask still beats uniform 3 bits at 64 hot, but at 32 hot it is worse (0.067 against 0.037), while the MATH mask is level with uniform 3 bits on 1.81~GB less. Dropping widens the gap: at 64 hot with the super experts kept, 0.088 with the MATH mask, 0.308 with the GSM8K mask and 0.506 with a random one. The two masks share 78\% of the hot experts of a layer at 64 hot and 58\% at 32 hot, where chance is 50\% and 25\%. One mask built from the GSM8K and MATH requests together is as close as the MATH mask itself, so pooling two neighbouring workloads costs nothing measurable. A mask should thus come from requests of the set that will be served; ``math'' as a label is not enough.
+% src: runs/2026-11-27_qwen_math_summary.md (KL table, paired table, hot experts shared); runs/2026-11-27_qwen_math_kl/results.jsonl
+
+\paragraph{The task, not the template.} The two sets differ in template, notation and difficulty at once. To separate the template, we record the same 50 GSM8K prompts again with the MATH instruction appended and build the mask from the same 25 problems. On the MATH requests this mask drifts exactly as much as the plain GSM8K mask (0.026 against 0.026 at 64 hot, $p = 0.70$; 0.068 against 0.067 at 32 hot; level when dropping, too), and it shares 97.5\% of its hot experts with the plain GSM8K mask at 64 hot against 77.5\% with the MATH mask. Re-scored in the same run, the MATH mask gives the same KL to the last digit. So in our setting the instruction wrapper does not move the hot set, and the gap between the GSM8K and MATH masks comes from the problems themselves. We tested only this suffix; the fixed wrappers of the agent and code prompts remain a limitation.
+% src: runs/2026-11-27_qwen_math_summary.md ("Template or task", "Hot experts shared with the suffixed-GSM8K mask"); runs/2026-11-27_qwen_math_template/results.jsonl; runs/2026-11-27_qwen_gsm8kbox/; scripts/math_template.sh
+
+\paragraph{Accuracy.} On 200 held-out level-5 problems, accuracy separates few variants (Appendix~\ref{app:acc}), so we registered a test on 400 more (Section~\ref{sec:confirm}).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+variant & GB & MATH mask & GSM8K mask & both & random \\
+\midrule
+64 hot, rest at 2 bits & 12.68 & 0.009 & 0.026 & 0.009 & 0.062 \\
+32 hot, rest at 2 bits & 10.87 & 0.038 & 0.067 & 0.038 & 0.090 \\
+64 hot, rest dropped (+SE) & 8.16 & 0.088 & 0.308 & 0.103 & 0.506 \\
+32 hot, rest dropped (+SE) & 4.08 & 0.542 & 0.962 & 0.540 & 1.077 \\
+\midrule
+all experts at 3 bits & 12.68 & \multicolumn{4}{c}{0.037} \\
+all experts at 2 bits & 9.06 & \multicolumn{4}{c}{0.144} \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3-30B-A3B on 25 MATH level-5 requests: KL per answer token to the 4-bit model. GB: expert tables. ``Both'': one mask from the GSM8K and MATH requests together. +SE: the three super experts kept.}
+\label{tab:math}
+% src: runs/2026-11-27_qwen_math_summary.md (KL table)
+\end{table}
+
+\section{Squeeze and Drop Together}
+\label{sec:tiers}
+
+Squeezing and dropping need not exclude each other. At a point $H{:}W$ the $H$ most frequent experts of a layer by the own mask keep their 4-bit weights, the next $W$ are requantized to 2 bits, and the remaining $128-H-W$ are dropped; the three super experts stay at 4 bits. Along a line of equal memory, $H$ goes from pure squeeze to pure drop: at 12.68~GB, the memory of uniform 3 bits, from 64 hot experts with 64 at 2 bits to 99 hot with none; at 10.87~GB, from 32 hot to 85 hot. Figure~\ref{fig:tiers} shows KL along both lines on all six workloads, Table~\ref{tab:tiers} the ends and the chosen points.
+\input{fig_tiers}
+% fig_tiers.tex is generated: python scripts/tiers_figure.py > paper/fig_tiers.tex
+% src: runs/2026-11-27_qwen_tiers_line.csv; runs/2026-11-27_qwen_tiers_summary.md
+
+\paragraph{The middle of the line wins.} At 12.68~GB, 88:21 drifts 2.4--4.0 times less than pure squeeze on HumanEval, MBPP, GSM8K and MATH and 1.4 times less on the agent prompts ($p \le 0.003$; paired sign-flip test, Holm over all pairs of the line), is level on chat, and is level with pure drop; uniform 3 bits, at the same memory, drift more than both ends. At 10.87~GB, 72:24 drifts 1.8--5.4 times less than pure squeeze on every workload but chat, where the difference is not significant, and less than pure drop on chat (1.7 times, $p = 0.0007$), the agent prompts (2.3 times, $p = 0.0004$) and MATH (3.1 times, $p = 0.0007$); on the code sets and GSM8K it is lower on average but not significantly here; on new requests the difference is significant there, but no direction was registered for those workloads, so it confirms nothing (Section~\ref{sec:confirm}). It is worse than neither end on any workload. Dropping the rarest experts pays for 4 bits in the middle of the frequency ranking, and keeping the middle at 2 bits rather than dropping it is what saves chat, whose answers spread over many experts. With a random mask a mixed point (80:35 at 12.68~GB, 64:38 at 10.87~GB) is worse than pure squeeze on all six workloads (on MATH, 0.088 against 0.062 and 0.205 against 0.090), so the mixed point, like pure drop, needs the right mask.
+% src: runs/2026-11-27_qwen_tiers_summary.md (both lines; "every point against both ends of its line"; random masks); runs/2026-11-27_qwen_tiers_line.csv (random-mask MATH rows)
+
+The two points were chosen as the best of their lines by KL on the same 25 requests they are scored on, which flatters them. Accuracy on problems no mask has seen is one check, KL on new requests the other (Section~\ref{sec:confirm}). On problems no mask has seen, neither point solves significantly fewer problems than 4 bits on 200 MATH, 114 HumanEval or 448 MBPP problems (Appendix~\ref{app:acc}), and on the 400 registered MATH problems 88:21 solves significantly more than uniform 3 bits at the same memory (Section~\ref{sec:confirm}).
+
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+variant & chat & HumanEval & MBPP & GSM8K & agent & MATH \\
+\midrule
+\multicolumn{7}{l}{\emph{12.68 GB of expert tables}} \\
+squeeze, 64 hot & 0.080 & 0.018 & 0.019 & 0.012 & 0.015 & 0.009 \\
+88:21 & 0.079 & 0.006 & 0.008 & 0.004 & 0.011 & 0.002 \\
+drop, 99 hot & 0.100 & 0.008 & 0.010 & 0.005 & 0.010 & 0.003 \\
+all experts at 3 bits & 0.132 & 0.031 & 0.049 & 0.046 & 0.134 & 0.037 \\
+\midrule
+\multicolumn{7}{l}{\emph{10.87 GB of expert tables}} \\
+squeeze, 32 hot & 0.209 & 0.040 & 0.052 & 0.044 & 0.080 & 0.038 \\
+72:24 & 0.179 & 0.022 & 0.019 & 0.011 & 0.015 & 0.007 \\
+drop, 85 hot & 0.303 & 0.027 & 0.036 & 0.014 & 0.035 & 0.022 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3-30B-A3B, KL per answer token to the 4-bit model on each workload's 25 scored requests, own masks. $H{:}W$: $H$ experts at 4 bits, $W$ at 2 bits, the rest dropped; drop and $H{:}W$ keep the three super experts.}
+\label{tab:tiers}
+% src: runs/2026-11-27_qwen_tiers_summary.md (the two "own masks" tables)
+\end{table}
+
+\section{Confirmation on New Requests}
+\label{sec:confirm}
+
+The masks were picked on the first 25 requests of each workload, and the mixed points 88:21 and 72:24 were chosen on the next 25, the very requests on which every KL above is measured. To check the comparisons on requests nothing was chosen on, we registered five hypotheses before any new KL existed (\texttt{prereg/kl100.md}): on the next 75 prompts of each workload's dataset, in the same order, (H1) the own mask at 64 hot drifts less than uniform 3 bits; (H2) it drifts less than one mask of all workloads on chat, GSM8K and the agent prompts; (H3) 88:21 drifts less than pure squeeze at 64 hot and (H4) 72:24 less than pure squeeze at 32 hot on HumanEval, MBPP, GSM8K and the agent prompts; (H5) 72:24 drifts less than dropping to 85 hot on chat and the agent prompts. Each pair of a comparison and a workload gets a two-sided sign-flip test over the 75 new requests, with Holm over all 25 such tests; a claim stands only on the workloads where its test confirms it, and the 25 old evaluated requests must give their earlier KL again. They do (largest difference 0), and every predicted comparison is confirmed, each with $p_\text{Holm} = 0.00025$, the smallest value the test's random sign flips can give here (Table~\ref{tab:confirm}).
+% src: results/kl100_confirm.json ("tests"; "old_requests_largest_difference"; "m"), written by scripts/kl100_confirm.py through osaudit run --prereg; runs/2026-11-28_qwen_kl100_summary.md
+
+The tests without a prediction show where the 25 requests were too few or misleading. On chat neither mixed point separates from pure squeeze ($p_\text{Holm} = 0.21$ for both), as on the old requests. Against dropping to 85 hot, 72:24 now drifts significantly less on the code sets and GSM8K too, where it was lower on average but not significantly before. And on HumanEval the mask of all workloads drifts less than HumanEval's own at 64 hot (0.011 against 0.020; the own mask is lower on 20 of 75 requests), in line with the observation of Section~\ref{sec:twoprec} that a mask from other code serves HumanEval better than its own.
+% src: results/kl100_confirm.json ("tests")
+
+\paragraph{MATH accuracy on new problems.} The 200 MATH problems of Section~\ref{sec:hard} separated few variants, so before any of problems 200--599 was scored we registered five hypotheses on these 400 (\texttt{prereg/math600.md}): (H1) uniform 3 bits solve fewer than 4 bits; (H2) 88:21 and (H3) 72:24 are not worse than 4 bits by more than 5 points; (H4) 88:21 solves more than uniform 3 bits at the same memory; (H5) the MATH mask at 64 hot solves more than the GSM8K mask. H1, H4 and H5 get exact McNemar tests with Holm over the three; for H2 and H3 the 95\% interval of the paired difference in accuracy must stay above $-0.05$. The 4-bit model solves 239 of the 400 (0.5975, against 0.605 on problems 0--199), uniform 3 bits 207, 88:21 242, 72:24 238, the MATH mask 240 and the GSM8K mask 230. Uniform 3 bits are worse than 4 bits (14 gains, 46 losses, $p_\text{Holm} = 0.00006$), and 88:21 beats them at the same memory (51 gains, 16 losses, $p_\text{Holm} = 0.00006$). Both mixed points are within the margin: 88:21 differs from 4 bits by $+0.0075$ (21 gains, 18 losses; 95\% interval $-0.023$ to $+0.038$) and 72:24, with a third less expert memory, by $-0.0025$ (21 gains, 22 losses; $-0.035$ to $+0.030$). The margin is not tight: uniform 3 bits lose 8 points, so it rules out only losses of more than half of theirs. It was set when registering, after problems 0--199 had been scored, as the size of a difference we would call a loss. H5 is not confirmed: the MATH mask solves 29 problems the GSM8K mask misses and misses 19 it solves ($p_\text{Holm} = 0.19$), so in accuracy we claim no advantage of the own mask over the neighbouring one.
+% src: results/math600_confirm.json ("solved"; "four_bit_share"; "tests"; "non_inferiority"), written by scripts/math600_confirm.py through osaudit run --prereg; runs/2026-11-27_qwen_math_summary.md ("More MATH problems")
+
+\paragraph{The 2048-token cap.} At 2048 tokens 169 of the 400 answers of the 4-bit model are cut and 193 of uniform 3 bits, so this accuracy partly measures answer length. Before any answer was continued we registered H1--H4 again for a cap of 4096 tokens (\texttt{prereg/math4096.md}): every answer cut at 2048 tokens is continued greedily from its own text for up to 2048 more, and the others stand. The 4-bit model then solves 304 of the 400, uniform 3 bits 272, 88:21 311 and 72:24 307. Uniform 3 bits are still worse than 4 bits (16 gains, 48 losses, $p_\text{Holm} = 0.00004$), 88:21 still beats them at the same memory (48 gains, 9 losses, $p_\text{Holm} = 0.0000003$), and both mixed points stay within the margin: 88:21 differs from 4 bits by $+0.0175$ (95\% interval $-0.011$ to $+0.046$) and 72:24 by $+0.0075$ ($-0.024$ to $+0.039$). The accuracy claims do not depend on the 2048-token cap, though 89 to 133 answers per variant still reach 4096 tokens.
+% src: results/math4096_confirm.json ("variants"; "tests"; "non_inferiority"), written by scripts/math4096_confirm.py through osaudit run --prereg
+
+\paragraph{Without the agent's wrapper.} Every agent prompt is one SWE-bench Lite issue inside the same wrapper of mini-swe-agent, a system prompt and a long block of instructions, and the own mask's lead over uniform 3 bits is largest there. The mask is picked on the answers, but those answers follow the wrapper's format. Before any answer was generated, we registered a test on the same 75 new issues asked plainly, with no system prompt (``Fix this issue in the \textless repo\textgreater{} repository. Explain the cause briefly, then give the fix as a patch in unified diff format.''), answered anew by the 4-bit model. On these answers the agent mask at 64 hot experts, picked inside the wrapper, drifts 0.017, against 0.094 for uniform 3 bits, 0.049 for the mask of all workloads, 0.131 for the HumanEval mask and 0.112 for the chat mask, and it drifts less than each of them on all 75 issues ($p = 0.00004$ after Holm for each of the four). Its lead over uniform 3 bits falls from 8.8 to 5.7 times, mostly because uniform 3 bits drift less on the plain answers (0.094 against 0.131 inside the wrapper), while the agent mask's own drift barely moves (0.017 against 0.015). The mask follows the work of fixing an issue, not only the wrapper it was picked in.
+% src: results/agent_plain_confirm.json ("tests"; "kl_to_4bit"; "uniform_over_agent_mask"), written by scripts/agent_plain_confirm.py through osaudit run --prereg; data/prompts_agent_plain/agent.jsonl (scripts/build_agent_plain.py)
+
+\paragraph{Another draw of the picking requests.} Every mask comes from one draw of 25 requests per workload. To see how much it depends on that draw, we resampled each workload's 25 picking requests with replacement 1,000 times and picked a mask from each resample as before (\texttt{prereg/mask\_bootstrap.md}, registered before any resampled mask was made). At 64 hot the four resampled masks per workload that we scored share 89.7\% (chat) to 98.3\% (agent prompts) of their hot experts with the paper's mask, and over all 1,000 resamples the share of the new requests' answer activations a mask holds stays within about a point of the paper's mask's. These four masks, scored on the 75 new requests, drift within 1.08--1.27 times of each other and at most 1.15 times more than the paper's mask. The registered test takes the one that drifts most: it still drifts less than uniform 3 bits on every workload, 1.31 times on HumanEval to 8.66 times on the agent prompts, all five tests confirmed after Holm ($p_\text{Holm} = 0.00005$). The lead does not hang on which 25 requests picked the mask.
+% src: results/mask_bootstrap_confirm.json ("tests"; "spread"; "bootstrap"), written by scripts/mask_bootstrap_confirm.py through osaudit run --prereg; runs/2026-12-01_qwen_mask_bootstrap/bootstrap.json ("sets"; "resamples")
+
+\paragraph{A third model.} Inkling 2 Mini~\cite{inkling2} runs its middle layers three times per token through the same router and experts, so one mask per layer serves all three passes (Appendix~\ref{app:inkling}). Before the model was downloaded we registered that at 32 of 128 experts hot its own mask drifts less than a random mask and than one mask of all workloads (\texttt{prereg/inkling.md}); both are confirmed, each with $p_\text{Holm} = 0.00002$.
+% src: results/inkling_confirm.json ("tests")
+At equal memory the own mask leads on Inkling too. A second registration, made before any variant with 64 hot experts ran on Inkling (\texttt{prereg/inkling64.md}), compared the own mask at 64 of 128 hot, 3.5 bits per expert weight like uniform 3 bits, with uniform 3 bits on all 25 evaluated requests of each workload. The own mask drifts less on every workload, by 1.51 times on chat to 2.62 times on GSM8K (mean KL 0.033 against 0.050 on chat, 0.0055 against 0.0145 on GSM8K), and all five tests are confirmed after Holm ($p_\text{Holm} \le 0.031$). Uniform 3 bits scored again in this run match the first run's KL exactly on the requests both scored.
+% src: results/inkling64_confirm.json ("tests"; "first_requests_against_32_hot"), written by scripts/inkling64_confirm.py through osaudit run --prereg
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+variant & chat & HumanEval & MBPP & GSM8K & agent \\
+\midrule
+uniform, 3 bits & 0.134 & 0.026 & 0.052 & 0.054 & 0.131 \\
+own mask, 64 hot & 0.064 & 0.020 & 0.017 & 0.013 & 0.015 \\
+all-workload mask, 64 hot & 0.137 & 0.011 & 0.020 & 0.021 & 0.040 \\
+88:21, own mask & 0.051 & 0.006 & 0.008 & 0.005 & 0.011 \\
+\midrule
+own mask, 32 hot & 0.168 & 0.042 & 0.052 & 0.051 & 0.078 \\
+72:24, own mask & 0.141 & 0.021 & 0.027 & 0.012 & 0.015 \\
+drop to 85, own mask & 0.248 & 0.028 & 0.038 & 0.015 & 0.032 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3-30B-A3B, KL per answer token to the 4-bit model on each workload's 75 new requests, which no mask or mixed point was chosen on. Above the line the variants of 12.68~GB of expert tables, below those of 10.87~GB. Registered comparisons: own mask against uniform 3 bits (H1) and against the all-workload mask (H2), 88:21 against the own mask at 64 hot (H3), 72:24 against the own mask at 32 hot (H4) and against dropping to 85 hot (H5).}
+\label{tab:confirm}
+% src: results/kl100_confirm.json ("tests": kl_first, kl_second)
+\end{table}
+
+\section{Against a Calibrated Quantizer}
+\label{sec:oq}
+
+Every comparison so far is against uniform requantization of the 4-bit file. oQ, the quantizer of the MLX server oMLX~\cite{omlx}, is a stronger baseline: it quantizes from the BF16 weights, its enhanced form oQe weighs rounding errors by an importance matrix from oMLX's own calibration texts (chat, code, tool calls, reasoning), and it spends bits where we do not. At level 3 it keeps every expert at 3 bits and raises attention, the embeddings and the output head to 6 or 8 bits, while our variants keep everything outside the experts at the source's 4 bits and spend the budget inside the experts, by workload. We compare the two on OLMoE at equal total memory in a test registered before any oQ checkpoint existed (\texttt{prereg/oq\_olmoe.md}): oQ3e (3.29~GB) against the own mask at 40 of 64 experts hot (3.29~GB), and oQ2.5e (2.69~GB) against the own mask at 16 hot (2.68~GB), in KL on the 25 evaluated requests of each workload and in accuracy on 300 GSM8K problems, with Holm over 17 tests. The registration first paired oQ3e with 32 hot; its size check found that oQ level 3 cannot get below 3.29~GB, and the pairing was amended to 40 hot before any KL or accuracy of either side existed. One evaluated chat request is among oQe's calibration texts and is left out of the tests.
+% src: results/oq_olmoe_confirm.json ("sizes"; "m"); runs/2026-11-29_olmoe_oq_kl/sizes.jsonl
+
+\paragraph{OLMoE.} Against the 4-bit model our OLMoE masks drift less than oQ at both budgets on four workloads of five, but that reference favours variants of the 4-bit file. Against the BF16 model, in a second registered test, oQ3e drifts less than our mask at the larger budget on all five workloads, while at the smaller budget our mask drifts less than oQ2.5e on four workloads of five; the lead of two precisions over uniform 3 bits shrinks but holds on four workloads of five (Appendix~\ref{app:oqolmoe}, Table~\ref{tab:oq}).
+
+\paragraph{Qwen against BF16.} A first check of the Qwen comparisons against the BF16 model became exploratory when an amendment followed part of its data (Appendix~\ref{app:qwenbf16}). We repeated it on requests no run had used, registered before they were answered (\texttt{prereg/qwen\_bf16\_rep.md}): 50 more per workload from the same sources (39 for HumanEval), answered by the 4-bit model on the laptop, with the reference and every variant scored on one rented machine, the same masks and tiers, and Holm over 35 tests. Two of the new agent requests are longer than any before and exceeded a grid limit of MLX's CUDA backend in the quantized expert matmul; they were run through the model in pieces with a cache, an amendment made before any variant was scored. Every predicted comparison holds but one: on HumanEval the own mask at 64 hot is not shown to drift less than uniform 3 bits from the 4-bit file (0.036 against 0.038). Against uniform 3 bits made once from BF16, the own mask drifts less on MBPP, GSM8K and the agent prompts, as registered, and on chat and HumanEval no difference is shown, as on the first new requests; rounding twice costs the uniform baseline more KL on every workload, as predicted.
+% src: results/qwen_bf16_rep_confirm.json ("tests"; "hypotheses"; "new_requests_per_set"; "m"), written by scripts/qwen_bf16_rep_confirm.py through osaudit run --prereg
+
+\paragraph{oQ on Qwen.} Registered before the BF16 weights were downloaded (\texttt{prereg/oq\_qwen.md}), oQ3e and oQ2.5e of Qwen3-30B-A3B were made on the rented machine with oMLX's default targets and calibration and paired with our own mask at the hot count of nearest memory: 78 of 128 experts (14.35~GB against 14.33) and 34 (11.86~GB against 11.87). Against BF16, oQ3e drifts less than our mask at 78 hot on every workload (0.058 against 0.101 on the agent prompts), while oQ2.5e drifts more than our mask at 34 hot on MBPP, GSM8K and the agent prompts (0.266 against 0.157 on the agent prompts, on all 75 requests), with no difference shown on chat and HumanEval. On the 400 MATH problems of Section~\ref{sec:confirm}, oQ3e solves 254 against 241 for the MATH mask at 78 hot, no difference shown, and oQ2.5e solves 248 against 223 for the MATH mask at 34 hot, significantly more ($p = 0.012$). At the tight budget our masks are closer by KL on three workloads, but oQ is ahead in MATH accuracy. These oQ checkpoints were made without oQ's two Metal-only steps, with oMLX's generic refit and no Hessian refinement. On OLMoE, where the Mac build skipped the refinement too (it calibrated through a proxy), the generic refit alone makes oQ3e drift 8\% to 18\% more (\texttt{prereg/oq\_calib.md}, reported), so on Qwen oQ is if anything understated; neither build is oQ at its best, which also runs the refinement.
+% src: results/oq_qwen_confirm.json ("tests"; "hot"; "sizes"), written by scripts/oq_qwen_confirm.py through osaudit run --prereg; runs/2026-12-01_qwen_bf16_kl100/sizes.jsonl; results/oq_calib_confirm.json ("kl_to_bf16")
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+variant & GB & chat & HumanEval & MBPP & GSM8K & agent & MATH solved \\
+\midrule
+4-bit & 17.18 & 0.083 & 0.018 & 0.039 & 0.038 & 0.099 & -- \\
+oQ3e & 14.33 & 0.074 & 0.015 & 0.030 & 0.027 & 0.058 & 254 \\
+64 hot from BF16, oQ's layout & 14.33 & 0.083 & 0.023 & 0.026 & 0.023 & 0.035 & -- \\
+uniform 3 bits, oQ's layout & 14.33 & 0.113 & 0.021 & 0.042 & 0.037 & 0.083 & -- \\
+own mask at 78 hot & 14.35 & 0.117 & 0.025 & 0.045 & 0.041 & 0.101 & 241 \\
+uniform 3 bits from BF16 & 13.56 & 0.160 & 0.032 & 0.068 & 0.065 & 0.162 & -- \\
+own mask at 64 hot & 13.56 & 0.144 & 0.035 & 0.053 & 0.047 & 0.105 & -- \\
+uniform 3 bits from the 4-bit file & 13.56 & 0.210 & 0.041 & 0.086 & 0.093 & 0.202 & -- \\
+oQ2.5e & 11.87 & 0.257 & 0.058 & 0.114 & 0.106 & 0.266 & 248 \\
+own mask at 34 hot & 11.86 & 0.241 & 0.055 & 0.083 & 0.079 & 0.157 & 223 \\
+20 hot from BF16, oQ's layout & 11.84 & 0.258 & 0.047 & 0.083 & 0.077 & 0.123 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3-30B-A3B: total memory, KL per answer token to the BF16 model on each workload's 75 new requests, and MATH problems 200--599 solved of 400 (for our variants with the MATH mask). oQ3e and the own mask at 78 hot hold the same memory, as do oQ2.5e and 34 hot, and the three variants of 13.56~GB. The rows in oQ's layout are built from BF16 with attention, embeddings and the output head at 8 bits; 64 hot and uniform 3 bits there hold oQ3e's memory to the byte, and 20 hot is the count nearest oQ2.5e. The comparisons with uniform 3 bits from BF16 and from the 4-bit file are exploratory on these requests and were repeated as a registered test on new ones (see text).}
+\label{tab:qwenbf16}
+% src: results/qwen_bf16_explore.json ("kl_to_bf16_new_requests"); results/oq_qwen_confirm.json ("tests"); runs/2026-12-01_qwen_bf16_kl100/sizes.jsonl; runs/2026-12-01_qwen_bf16_kl100/results.jsonl
+% src (oQ's layout): results/mask_bf16_confirm.json ("kl_to_bf16"; "equal_memory"); runs/2026-12-01_qwen_mask_bf16/results.jsonl ("total_bytes")
+\end{table}
+
+\paragraph{Masks built like oQ's checkpoints.} These comparisons do not separate the mask from the way a checkpoint is made: oQ rounds the experts once, from BF16, and keeps attention, the embeddings and the output head at 8 bits, while our variants requantize the 4-bit file and keep its 4-bit attention. Whether the workload mask adds anything on top of that is what decides between the two, so before a second rental we registered a test (\texttt{prereg/mask\_bf16.md}, Holm over 15 tests) with our masks built the way oQ stores Qwen: the BF16 model loaded, attention, embeddings and the head quantized to 8 bits in groups of 64, the routers kept in BF16, and the experts of every layer rounded once from BF16, the mask's hot experts to 4 bits and the rest to 2, without calibration. At 64 hot the experts take 3.5 bits per weight, as oQ3e's, and the model holds oQ3e's 14.33~GB to the byte; 20 hot, at 11.84~GB, is the count nearest oQ2.5e. oQ3e and oQ2.5e were rebuilt on the same machine and scored exactly as in the first rental on every request. Built this way, the own mask at 64 hot drifts less than oQ3e on MBPP, GSM8K and the agent prompts (0.026 against 0.030, 0.023 against 0.027 and 0.035 against 0.058), oQ3e less on HumanEval (0.015 against 0.023), and no difference is shown on chat; at 20 hot the own mask drifts less than oQ2.5e on every workload but chat (0.123 against 0.266 on the agent prompts), where no difference is shown (Table~\ref{tab:qwenbf16}). Against every expert at 3 bits in the same layout, rounded to nearest like our banks, the own mask at 64 hot drifts less on MBPP, GSM8K and the agent prompts, as registered, and on chat, with no difference shown on HumanEval. oQ3e drifts less than that uniform variant on every workload, which is what oQ's calibration adds (not tested). The layout matters too: the same masks built from BF16 drift less than when built from the 4-bit file on every workload (0.035 against 0.105 on the agent prompts, with 14.33 against 13.56~GB), and on MBPP, GSM8K and the agent prompts less than the 4-bit model itself, which holds 17.18~GB, while level with it on chat and above it on HumanEval (not tested). These comparisons are in KL only: no accuracy was measured for the masks built from BF16.
+% src: results/mask_bf16_confirm.json ("tests"; "equal_memory"; "rebuilt_oq"; "kl_to_bf16"; "m"), written by scripts/mask_bf16_confirm.py through osaudit run --prereg; runs/2026-12-01_qwen_mask_bf16/results.jsonl ("bits_per_weight"; "total_bytes"); runs/2026-12-01_qwen_mask_bf16_kl/sizes.jsonl
+
+\paragraph{What this says.} On both models, when the BF16 weights are at hand and the budget is a little below the 4-bit model, oQ beats our variants made from the 4-bit file on every workload. On Qwen that gap comes from the way the checkpoint is made: built the same way, from BF16 with attention and embeddings at 8 bits, the workload mask drifts less than oQ on three workloads of five at the larger budget and on four of five at the tight one, while oQ's calibration gains over rounding to nearest in that layout on every workload. The two are not exclusive: calibrating on the served workload improves oQ itself on four workloads of five on OLMoE, and oQ's calibrated rounding could fill a workload mask's two banks as well as its uniform experts; we did not build that combination, nor masks from BF16 on OLMoE. Against oQ as shipped at the tighter budget, our masks from the 4-bit file are closer by KL on four workloads of five on OLMoE and three of five on Qwen, but on Qwen oQ solves more MATH problems, so that KL lead does not show in accuracy, and the masks built from BF16 were not measured in accuracy at all. Masks from the 4-bit file keep a practical advantage: they need only that file and routing counts on 25 answers per workload.
+% src: runs/2026-12-01_olmoe_bf16_kl/report.md ("kl")
+
+\section{Implementation and Speed in MLX}
+\label{sec:impl}
+
+MLX stores the experts of a layer as one quantized table with one bit width. We split each layer into two tables, the hot experts with their original 4-bit weights and the cold ones requantized; a first version that ran the two tables one after the other was much slower than uniform quantization (Appendix~\ref{app:impl}). Our layer computes both banks of a projection in one Metal kernel that reuses MLX's own quantized matrix-vector routines, so each slot is computed once, in its own bank, and the output is bit for bit that of the first version. A decode call of the layer takes 3 kernel launches instead of 27 (7 for plain 4 bits). On one Qwen3-30B-A3B expert layer with 64 hot experts, one decode token takes 206~$\mu$s against 239 for plain 4 bits and 417 for the first version; at a batch of 16, 2.29~ms against 2.53 and 5.29.
+% src: runs/2026-11-27_layer_bench.jsonl, runs/2026-11-27_night.log (scripts/layer_bench.py)
+On the whole Qwen model with one request, the 4/2 variants decode 52.6--54.2 tokens per second on GSM8K prompts against 49.5 for 4 bits, and in batches of 16 on the same 96 GSM8K problems the variant with 64 hot experts generates 90.0 tokens per second against 82.3 for 4 bits and 48.8 with the first version, at a peak of 16.4~GB against 20.0~GB for 4 bits; the answers of both versions are identical on 96 of 96 problems. Prompt reading is still slower (106.3--109.5 against 135.3 tokens per second), since both banks still process every row, and so is decoding in batches with few hot experts (67.2 tokens per second with 32 hot).
+% src: runs/2026-11-27_qwen_speed/speed.jsonl; runs/2026-11-27_qwen_b16_new/summary.jsonl vs runs/2026-11-27_qwen_b16_old/summary.jsonl and runs/2026-11-27_qwen_b16_4bit/summary.jsonl (4-bit, 82.3 tok/s, 19.97 GB peak); runs/2026-11-27_speed_check.txt
+Agent prompts are long, so there the cost falls on the time to the first token. On the 25 evaluated agent prompts, one at a time, the agent mask at 64 hot takes 7.37~s to its first token against 5.30~s for 4 bits and 4.99~s for uniform 3 bits, slower on 24 and 25 of 25 prompts, and 15.1~s to a whole answer of 360 tokens against 13.8~s for 4 bits, all three significant in a registered test (\texttt{prereg/agent\_latency.md}). A first run failed the test's drift check, as it followed another model job, and was repeated unchanged.
+% src: results/agent_latency_confirm.json (runs/2026-12-01_qwen_agent_latency); the failed first run: runs/2026-12-01_qwen_agent_latency_drift1
+
+\section{Limitations}
+
+\begin{itemize}
+\item Two models in full, on one laptop and, for the parts of Qwen that need its BF16 weights, one rented GPU; the third, Inkling 2 Mini, only in KL, at 32 hot experts on 10 evaluated requests per workload and at 64 on 25.
+\item Except in Section~\ref{sec:oq}, the reference is the 4-bit model, not BF16, and that reference favours variants of the 4-bit file: against BF16 the lead of two precisions over uniform 3 bits shrinks from 2.3--2.9 to 1.7 times on OLMoE and from 1.3--8.8 to 1.18--1.98 times on Qwen, where that check is exploratory; its registered repeat on new requests does not show the lead on HumanEval. Our uniform baselines elsewhere are requantized from the 4-bit file, so their experts are rounded twice; against uniform 3 bits made from BF16, the own mask's lead on Qwen holds on three workloads of five, in the repeat too.
+\item A calibrated quantizer that starts from the BF16 weights beats our masks made from the 4-bit file at the larger budget on both models; on Qwen it was built without its Metal-only steps, and on OLMoE the generic refit alone cost it 8\% to 18\% in KL (neither build ran oQ's refinement), and the KL of the first BF16 comparisons on Qwen comes from two machines whose backends differ by 0.001--0.006 per workload (the repeat and the masks built from BF16 come from one). Our masks built from BF16 in oQ's layout beat oQ on Qwen in KL only, without accuracy, and were not built on OLMoE; we compared dropping with no pruning method such as REAP~\cite{lasby2025reap} or EASY-EP~\cite{dong2025domainspecific} at equal bytes.
+\item Each workload has one prompt template, which may inflate the own mask's advantage on GSM8K and agent prompts, where it is largest; for GSM8K an appended instruction did not change the mask (Section~\ref{sec:hard}), and without its wrapper the agent mask keeps a 5.7-fold lead over uniform 3 bits instead of 8.8 (Section~\ref{sec:confirm}), but the code templates were not varied. Removal masks are chosen by frequency, a weak criterion for pruning~\cite{lasby2025reap,pei2025premoe}.
+\item KL is measured with teacher forcing on the reference's answers and does not see answers that grow longer; we report answer lengths and truncation separately. GSM8K is too easy for Qwen to show accuracy differences, and on the code sets batched greedy decoding alone, through which prompts share a batch, moves as many outcomes as separate the variants (Appendix~\ref{app:acc}).
+\item The masks and the mixed points $H{:}W$ were picked on 25 requests per workload; their KL comparisons were confirmed on 75 new ones, masks picked on resampled requests keep the lead (Section~\ref{sec:confirm}), and the accuracy of the mixed points is measured on unseen problems.
+\item Many MATH answers reach the 2048-token cap (80 of 200 at 4 bits); continued to 4096 tokens, the registered MATH claims hold (Section~\ref{sec:confirm}), but 89 to 133 of the 400 answers per variant still reach that cap, so MATH accuracy still partly measures answer length, and the MATH comparisons with oQ were made at 2048 tokens only.
+\item Our two-bank layer still reads prompts slower than uniform quantization, 2.1--2.4~s more to the first token on agent prompts.
+\item One runtime (MLX) and one way of making the cold banks, rounding to nearest from the 4-bit grid; cold banks made by GPTQ, AWQ or HQQ were not tried.
+\end{itemize}
+
+\paragraph{Broader impact.} Running larger mixture-of-experts models on consumer hardware lowers the cost of using open models locally, without sending data to a server. Compression changes a model's behaviour; we measure this only as drift from the 4-bit model and as accuracy on public benchmarks, not on safety-related behaviour, which may change too and should be checked before a compressed model is deployed.
+
+\section{Conclusion}
+
+On a 32~GB laptop, the memory of the experts a workload rarely uses is better spent on two precisions than on uniform requantization of the 4-bit file. Keeping a workload's most used experts at 4 bits and the rest at 2 drifts less than uniform 3 bits at equal memory on every workload of Qwen3-30B-A3B, against the BF16 model too on four workloads of five, in pre-registered tests on new requests. Whether to squeeze or drop the cold experts depends on the mask; doing both keeps MATH accuracy within 5 points of 4 bits with a third less expert memory, also on 400 new problems. A calibrated quantizer that starts from BF16, oQ, is closer to BF16 than masks made from the 4-bit file at the larger budget; built from BF16 in oQ's layout, the masks drift less than oQ on most workloads, in KL. The masks come from 25 requests per workload, so a server that knows its workload can build them offline; when requests are mixed or the workload may be guessed wrong, squeezing is the safer choice.
+% src: the sections above (sec:twoprec, sec:drop, sec:tiers, sec:confirm, sec:oq, sec:request); OLMoE GSM8K: runs/2026-11-26_e3_summary.md; results/math600_confirm.json; results/inkling_confirm.json; results/olmoe_bf16_kl_confirm.json; results/qwen_bf16_explore.json; results/oq_qwen_confirm.json; results/oq_calib_confirm.json; results/agent_plain_confirm.json; results/qwen_bf16_rep_confirm.json; results/mask_bf16_confirm.json
+
+\section*{Use of AI tools}
+An AI assistant was used to write code, run and log the experiments, and draft text. Every number of the paper is traced to a results file, every claim about another work was checked against that work, and the tests of the final runs were pre-registered.
+% Wording confirmed by the authors on 28 Nov 2026 (paper/checklist.md, item 16).
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\clearpage
+\appendix
+
+\section{Licenses and Compute}
+\label{app:setup}
+
+\paragraph{Licenses.} The models are released under Apache-2.0 (OLMoE-1B-7B-0125-Instruct, Qwen3-30B-A3B-Instruct-2507 and their 4-bit MLX conversions; Inkling-2-Mini and its oQ4e conversion). The prompt sets: OpenAssistant oasst2 Apache-2.0, HumanEval MIT, MBPP CC-BY-4.0, GSM8K MIT; SWE-bench Lite carries no license on its dataset card, the SWE-bench code and mini-swe-agent are MIT, and its issue texts come from each project's tracker. MATH is MIT as distributed (EleutherAI/hendrycks\_math), while Art of Problem Solving claims copyright on its problems and solutions, so we release MATH results by problem id only, without the problem texts. Our code is released under Apache-2.0, and our records, masks and results under CC-BY-4.0 (both linked under the abstract). MLX and mlx-lm are MIT, oMLX Apache-2.0.
+% src: Hugging Face API license fields and GitHub license API, read 28.11.2026 (paper/sources.md); scripts/build_prompts.py and scripts/build_math.py record source, revision and licence per prompt
+\paragraph{Compute.} Every run is on one Apple M1 Pro with 32~GB of unified memory, except the parts of Qwen3-30B-A3B that need its BF16 weights, which ran on one rented NVIDIA H200 NVL with MLX's CUDA backend. The times the runs recorded add up to 91.4 hours on the laptop (recording 5.1, KL 25.6, accuracy 60.7) and 8.7 hours on the rented machine (KL 5.2, accuracy 3.5), a lower bound of the machine time, since model loads between variants and stopped runs are not counted.
+% src: runs/compute_time.md (scripts/compute_time.py)
+
+\section{Experts per Answer and per Workload}
+\label{sec:sets}
+
+\paragraph{One OLMoE answer touches almost every expert.} An answer of up to 512 tokens uses 58.9--62.0 of the 64 experts of a layer on average per workload, and covering 90\% of its expert activations takes 35.5--40.3 experts.
+% src: runs/2026-11-25_olmoe/report.md, H1 table (distinct used, cover 90%)
+So on OLMoE no request needs only a small part of the experts. This differs from MoE-Infinity~\cite{xue2024moe}, which reports strongly skewed expert reuse within one decoding request on other MoE models (Mixtral, DeepSeek-V2-Lite and others) and a near-uniform use only across many requests. On Qwen an answer uses 82.7--102.2 of 128 experts (65\%--80\%).
+% src: runs/2026-11-26_qwen/report.md, H1 table
+
+\paragraph{The workload, not the prompt, sets the hot experts.} With 16 of 64 experts per layer, a mask chosen from the prompt's own prefill covers 35.8--61.6\% of the answer's activations, a mask built from other requests of the same workload 37.4--62.6\%, and the best fixed mask for that very answer 54.3--65.6\%.
+% src: runs/2026-11-25_olmoe/report.md, H2 budget 16: prefill-count, set-global, oracle
+The prompt adds nothing over the workload. On Qwen the workload matters far more than on OLMoE: at 32 of 128 experts the workload's mask covers 59.0--75.1\% of an answer's activations against 39.5--59.7\% for one mask of all workloads, a gap of 8.0 (MBPP) to 22.0 points (HumanEval), while on OLMoE at the same share (16 of 64) the gap is 0.9--4.7 points.
+% src: runs/2026-11-26_qwen/report.md H2 budget 32 (set-global, all-global); runs/2026-11-25_olmoe/report.md H2 budget 16
+
+\section{OLMoE: Accuracy at Equal Memory}
+\label{app:olmoe}
+
+\paragraph{OLMoE: accuracy, without significance.} With 32 of 64 experts at 4 bits and the rest at 2 (3.5 bits per weight, the memory of uniform 3 bits), the GSM8K mask solves 62.3\% [56.7, 67.6] of 300 unseen problems, the 4-bit model 62.0\% and uniform 3 bits 56.3\% (paired $b=57$, $c=39$, two-sided McNemar $p=0.082$); on 300 problems neither this difference nor the loss of uniform 3 bits against 4 bits ($p=0.107$) is significant.
+% src: runs/2026-11-26_e3_summary.md, GSM8K table and pairs
+A random mask of the same size solves 49.0\%, and the chat mask at 16 hot experts 34.0\%, no more than all experts at 2 bits (35.7\%, $p=0.661$), which take less memory: a mask of the wrong workload shows no gain over them.
+% src: runs/2026-11-26_e3_summary.md
+On OLMoE the own mask is barely better than one mask of all workloads on chat and GSM8K and clearly better only on the agent prompts, as the routing analysis predicts, and on HumanEval and MBPP the mask of all workloads drifts least at most budgets.
+
+\section{Frequency, Sensitivity, or Both}
+\label{sec:sens}
+
+DuoRate~\cite{duorate} scores the damage of an expert at a lower precision by its squared weight error, weighted on the input side by the energy of the expert's inputs and on the output side by a decision-sensitivity weight; we use the input side only (output weight 1). We build masks of the same size from that score summed over the workload's answer tokens (frequency $\times$ sensitivity) and from the score per routed token (sensitivity alone), with cold experts at 2 bits. Frequency $\times$ sensitivity shares 86--97\% of its experts with the frequency mask and changes KL by $-0.006$ to $+0.000$; after Holm correction over twenty comparisons only HumanEval at 32 hot is significant ($-0.004$, $p=0.0025$). Sensitivity alone is worse than frequency in 8 of 10 workload and budget pairs ($p \le 0.0014$, Holm) and never significantly better; on the agent prompts at 64 hot its KL is 0.159 against 0.015. Frequency and sensitivity are nearly unrelated: their rank correlation per layer averages $-0.04$ to $+0.25$ across workloads.
+% src: runs/2026-11-27_qwen_window2_summary.md (first table); runs/2026-11-26_qwen_window2.log (overlap 86–97%, rank correlation)
+Under a memory budget the frequency of use is the main signal and sensitivity a correction. ProQuant~\cite{chen2026proquant} finds the opposite with C4 calibration: on Qwen3-30B-A3B-Instruct-2507 at an average of 2 bits per expert weight (1--3 bits per expert, no fine-tuning), dividing its routing-weighted error by the expert's activation count raises the mean of six generation benchmarks from 47.8 to 61.4, and keeping frequency helps only on MMLU-Redux, whose routing the authors suspect is close to that of C4. Their budget is also the memory of the expert tables, so the difference more likely lies in calibrating on the served workload and in the measure (KL to the 4-bit model here, task accuracy there).
+% ProQuant: their Table 6 and App. D, checked 27 Nov 2026 (paper/claims.md).
+
+\section{Super Experts}
+\label{app:super}
+
+\paragraph{Super experts first.} Qwen3-30B-A3B has three super experts that the model breaks without~\cite{su2025unveiling}. Our frequency masks keep at most one of them, and random masks at 8--32 hot experts none. Keeping all three (three experts of 6{,}144) changes removal a lot: with the own mask at 64 hot, KL falls from 0.200 to 0.099; with a random mask at 32 hot, from 4.573 to 1.112; accuracy with the own mask at 32 hot rises from 49 to 61 of 100. When the cold experts are kept at 2 bits instead, holding the super experts at 4 bits makes no difference except on the agent prompts ($-0.004$). Below, every removal keeps them unless stated.
+% src: runs/2026-11-27_qwen_window2_summary.md (quality against memory; paired tables; GSM8K table)
+
+\section{Accuracy on MATH and Code}
+\label{app:acc}
+
+\paragraph{Accuracy at equal memory.} We score accuracy on 200 other level-5 problems, disjoint from the 50 recorded ones, with answers of up to 2048 tokens. The 4-bit model solves 0.605 of them (95\% Wilson interval 0.54--0.67). Uniform 3 bits solve 0.535: they lose 20 problems the 4-bit model solves and gain 6 (one-sided McNemar, Holm over the table, $p = 0.061$), just short of significance on these 200; the 400 new problems of Section~\ref{sec:confirm} show the loss clearly. With the same bytes, 64 hot experts by the MATH mask solve 0.56, with 19 losses and 10 gains against 4 bits ($p = 0.75$) and 15 against 10 against uniform 3 bits ($p = 1$, two-sided). The GSM8K mask at the same 64 hot solves 0.535, as many as uniform 3 bits, and is significantly worse than 4 bits too (19 losses, 5 gains, $p = 0.046$); against the MATH mask it loses 12 problems and gains 7 ($p = 1$). A random mask at the same 64 hot solves 0.48, losing 28 problems and gaining 3 against 4 bits ($p = 0.00004$), and the MATH mask beats it on 20 problems against 4 ($p = 0.02$). The order of KL thus holds in accuracy: at this memory the GSM8K mask and a random mask lose significantly against 4 bits, uniform 3 bits nearly so, the MATH mask does not, and the mask itself matters (own against random). At 32 hot experts, 1.81~GB less, this no longer holds: every mask loses significantly against 4 bits, the MATH mask with 0.53 (19 losses, 4 gains, $p = 0.021$), the GSM8K mask with 0.515 ($p = 0.0045$) and a random mask with 0.50 ($p = 0.0029$), and the masks are not told apart (MATH against random 15 against 9, $p = 1$); every expert at 2 bits solves 0.40 ($p = 10^{-10}$), with 120 of its 200 answers at the cap. On these 200 problems the own mask keeps the accuracy of 4 bits at 64 hot experts, not at 32. Dropping the cold experts shows the same at less memory: with the super experts kept, the 64 hot experts of the MATH mask alone (2.25 bits per weight) solve 0.56, with 19 losses and 10 gains against 4 bits ($p = 0.75$), while a random mask at the same 64 hot solves 0.015, 198 of its 200 answers running into the token limit; the MATH mask beats it on 109 problems against none. But 200 problems separate neither the GSM8K mask nor uniform 3 bits from the MATH mask, so we do not claim that the MATH mask beats them in accuracy. The 400 new problems of Section~\ref{sec:confirm} confirm that uniform 3 bits lose against 4 bits, but they do not separate the two masks either. Many answers reach the cap: 80 of 200 at 4 bits, 96 for uniform 3 bits, and 89, 92 and 105 for the MATH, GSM8K and random masks at 64 hot, and the damaged variants write longer answers (1435 tokens on average for uniform 3 bits and 1471 for the random mask, against 1362 at 4 bits), in line with quantization lengthening reasoning~\cite{lian2026quantization}.
+% src: runs/2026-11-27_qwen_math_summary.md ("MATH level 5 accuracy": accuracy and McNemar tables); runs/2026-11-27_qwen_math_acc2048/summary.jsonl; scripts/build_math.py (accuracy problems disjoint from the 50 recorded)
+
+\paragraph{The mixed points.} On the 200 MATH problems of Section~\ref{sec:hard}, 88:21 solves 120 against 121 at 4 bits (13 gains, 14 losses), 112 for pure squeeze and 107 for uniform 3 bits at the same memory; 72:24, with a third less memory than 4 bits, solves 116 (13 gains, 18 losses against 4 bits). Neither is significantly worse than 4 bits, and neither difference to squeeze or to uniform 3 bits survives Holm over the table (88:21 against uniform 3 bits: 21 gains, 8 losses, $p = 0.29$). On the 400 problems 200--599, registered before they were scored, 88:21 does solve significantly more than uniform 3 bits, and both points stay within 5 points of 4 bits (Section~\ref{sec:confirm}). On the 114 HumanEval problems, 88:21 solves 102 as the 4-bit model does, 72:24 101, pure squeeze 99 and uniform 3 bits 98. A random mask at 64 hot solves 99 as well, the MBPP mask 101, the own mask at 32 hot 100, and all experts at 2 bits 94 (4 gains, 12 losses against 4 bits). On the 448 MBPP problems, 88:21 and 72:24 solve 342 each against 343 at 4 bits (12 gains and 13 losses for 88:21, 16 and 17 for 72:24), pure squeeze 346 and uniform 3 bits 329. No difference on either set survives Holm over the set; the largest, pure squeeze against uniform 3 bits on MBPP (29 gains, 12 losses), has $p = 0.1$. Differences of this size are close to the noise of batched decoding: two greedy runs of the same 4-bit model that differ only in which prompts share a batch differ in 278 of 450 MBPP answers and in 12 outcomes (10 against 2), a split that an exact McNemar test would by itself call significant at the 5\% level, so the McNemar tests on code accuracy are anti-conservative here. Code accuracy therefore shows no difference between either mixed point, one of them at a third less memory, and 4 bits, though at these counts it could not show one of a few points; it does not even separate the own mask from a random one, which KL and MATH do.
+% src: runs/2026-11-27_qwen_math_summary.md ("MATH level 5 accuracy": accuracy and McNemar tables); runs/2026-11-27_qwen_math_acc2048/ (solved problems per variant: count correct); runs/2026-11-27_qwen_code_summary.md (pass tables and McNemar with Holm per set; MBPP without mbpp/180 and mbpp/493, whose reference fails); runs/2026-11-27_qwen_code/humaneval/ and runs/2026-11-27_qwen_code/mbpp/ (count passed); runs/2026-11-27_qwen_code_mbpp_one_call/compare_chunked.json (batching noise); results/math600_confirm.json ("tests"; "non_inferiority")
+
+\section{Inkling 2 Mini}
+\label{app:inkling}
+
+\paragraph{A third model.} OLMoE and Qwen3-30B-A3B are plain stacks of MoE layers. Inkling 2 Mini~\cite{inkling2} runs its middle layers three times per token: of its 24 layers, layers 6--17 make three passes, each through the same router and the same 128 experts (8 per token), so one mask per layer serves all three passes. Its source here is the oQ4e checkpoint \texttt{mlx-community/Inkling-2-Mini-oQ4e-mtp}, run in oMLX~\cite{omlx}, and the answers are recorded with the chat template's default reasoning, so most of each 512-token answer is thinking. Before the model was downloaded we registered two of the comparisons above at 32 of 128 experts hot (\texttt{prereg/inkling.md}), on 10 evaluated requests per workload: (I1) the own mask drifts less than a random mask, over all five workloads, and (I2) less than one mask of all workloads, over chat, GSM8K and the agent prompts. Both are confirmed, each with $p_\text{Holm} = 0.00002$, the smallest value the test's random sign flips can give here: the own mask drifts less than the random one on 50 of 50 requests (mean KL 0.035 against 0.116) and less than the all-workload mask on 27 of 30 (0.035 against 0.066). Unlike on the other two models, the own mask is also below the all-workload mask on HumanEval and MBPP (0.028 against 0.035 and 0.042 against 0.044; not tested). The passes of a looped layer pick overlapping experts: of a token's 8 experts, passes 0 and 1 have 0.610 in common on average, passes 1 and 2 0.562 and passes 0 and 2 0.454, against 0.062 for random picks; with 32 experts per layer, one mask for all passes holds 0.629, 0.635 and 0.542 of the three passes' activations, against 0.651, 0.647 and 0.593 for a mask per pass. Uniform 3 bits, with more memory (3.5 bits per expert weight against 3.0 at 32 hot), drift less than the own mask on four workloads of five (0.015 against 0.023 on the agent prompts, not tested).
+% src: runs/2026-11-29_inkling/meta.json ("loop_config"; "num_experts"; "top_k"; "max_tokens"); results/inkling_confirm.json ("evaluated_per_set"; "tests"), written by scripts/inkling_confirm.py through osaudit run --prereg; runs/2026-11-29_inkling_e3_kl/report.md ("kl"); runs/2026-11-29_inkling/h5.md ("Token overlap between passes, answers (decode rows)"; "32 experts per layer")
+
+\section{oQ on OLMoE}
+\label{app:oqolmoe}
+
+\paragraph{Against the 4-bit model, our masks look better.} With KL to the 4-bit model, the measure of the rest of the paper, the own mask drifts less than oQ on HumanEval, MBPP, GSM8K and the agent prompts at both budgets, on every one of their requests (at 3.29~GB, 0.013 against 0.058 on HumanEval and 0.029 against 0.139 on the agent prompts; $p_\text{Holm} = 0.0002$ for each of the eight), and on chat no difference was shown. On GSM8K, oQ3e and the GSM8K mask at 40 hot both solve 182 of the 300 problems, and oQ2.5e solves 166 against 171 for 16 hot; no difference was shown on either pair, with too few problems to show a small one (Section~\ref{sec:twoprec}). oQ3e, with 6.6\% more memory than uniform 3 bits, beats them only on HumanEval and the agent prompts.
+% src: results/oq_olmoe_confirm.json ("tests"; "our_gsm8k"); runs/2026-11-29_olmoe_oq_kl/sizes.jsonl
+
+\paragraph{Against BF16, oQ3e is closer at the larger budget.} The 4-bit reference favours our variants by construction: their hot experts are the 4-bit weights bit for bit and their cold experts are requantized from them, while oQ starts from BF16 and does not share the 4-bit model's rounding errors. Having seen the results above, we registered a second test (\texttt{prereg/olmoe\_bf16\_kl.md}) with the BF16 model as the reference and the same pairs, recorded answers and masks, with Holm over 15 tests. The answers are still those the 4-bit model wrote, which may itself favour variants of the 4-bit file. Measured this way, oQ3e drifts less than the own mask at 40 hot on all five workloads ($p_\text{Holm} = 0.00015$ on each; 0.022 against 0.031 on GSM8K, 0.078 against 0.107 on the agent prompts), and it is about as close to the BF16 model as the 4-bit model itself, with 15\% less memory: closer on HumanEval, GSM8K and the agent prompts, farther on chat and MBPP (Table~\ref{tab:oq}; not tested). At the smaller budget the own mask at 16 hot drifts less than oQ2.5e on HumanEval, MBPP, GSM8K and the agent prompts (0.214 against 0.323 on the agent prompts), and oQ2.5e less on chat. oQ3e now beats uniform 3 bits on every workload and every request.
+% src: results/olmoe_bf16_kl_confirm.json ("tests"; "kl_to_bf16"); runs/2026-11-29_olmoe_oq_kl/sizes.jsonl
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+variant & GB & chat & HumanEval & MBPP & GSM8K & agent & GSM8K solved \\
+\midrule
+4-bit & 3.89 & 0.092 & 0.034 & 0.041 & 0.023 & 0.087 & 186 \\
+oQ3e & 3.29 & 0.098 & 0.031 & 0.044 & 0.022 & 0.078 & 182 \\
+own mask at 40 hot & 3.29 & 0.230 & 0.044 & 0.057 & 0.031 & 0.107 & 182 \\
+own mask at 32 hot & 3.09 & 0.287 & 0.055 & 0.074 & 0.041 & 0.127 & 187 \\
+uniform 3 bits & 3.09 & 0.249 & 0.092 & 0.123 & 0.070 & 0.221 & 169 \\
+oQ2.5e & 2.69 & 0.314 & 0.128 & 0.162 & 0.100 & 0.323 & 166 \\
+own mask at 16 hot & 2.68 & 0.436 & 0.096 & 0.117 & 0.078 & 0.214 & 171 \\
+\bottomrule
+\end{tabular}
+\caption{OLMoE-1B-7B: total memory of each checkpoint, KL per answer token to the BF16 model on each workload's 25 evaluated requests, and GSM8K problems solved of 300 (for our variants with the GSM8K mask). oQ3e and the own mask at 40 hot hold the same memory, as do oQ2.5e and 16 hot. Registered comparisons against BF16: oQ3e against 40 hot, oQ2.5e against 16 hot, and oQ3e against uniform 3 bits.}
+\label{tab:oq}
+% src: runs/2026-12-01_olmoe_bf16_kl/report.md ("kl"); results/oq_olmoe_confirm.json ("our_gsm8k"; "tests"); runs/2026-11-29_olmoe_oq_kl/sizes.jsonl; runs/2026-12-01_olmoe_bf16_kl/results.jsonl
+\end{table}
+
+\paragraph{What the reference does.} The reference changes how much two precisions gain over uniform requantization, too. At 32 hot, the memory of uniform 3 bits, the own mask drifts 2.3--2.9 times less than uniform 3 bits against the 4-bit model on HumanEval, MBPP, GSM8K and the agent prompts, but 1.7 times less against BF16; on chat it drifts more against either reference (Table~\ref{tab:oq}; not tested). So on OLMoE the lead of two precisions over uniform 3 bits survives the change of reference, but the 4-bit reference inflates it, and the Qwen results of the previous sections rest on that reference alone. The uniform baseline is weak, too: its experts are rounded twice, from BF16 to 4 bits and then to 3 bits. oQ3e, whose experts take the same 3.5 bits per weight, drifts 2.5--3.2 times less from BF16 than uniform 3 bits; it holds 6.6\% more memory, spent outside the experts. On OLMoE, then, what oQ does with the same expert bits gains more than our choice of which experts keep 4 bits.
+% src: runs/2026-11-29_olmoe_oq_kl/results.jsonl; runs/2026-12-01_olmoe_bf16_kl/results.jsonl; runs/2026-11-29_olmoe_oq_kl/sizes.jsonl (the ratios: mean KL of uniform 3 bits over that of the other variant)
+
+\section{oQ Calibrated per Workload}
+\label{app:calib}
+
+\paragraph{One calibration on each side, or one per workload.} The comparison above is not symmetric: each of our variants has a mask for its workload, while oQ calibrates once, on its own texts. Before any of the following existed, we registered a third test (\texttt{prereg/oq\_calib.md}, KL to BF16, Holm over the tests run) that makes it symmetric both ways. With one calibration on each side, oQ3e drifts less than our mask of all workloads at 40 hot on all five workloads, and at 16 hot our mask of all workloads drifts less than oQ2.5e on HumanEval, MBPP, GSM8K and the agent prompts, and oQ on chat. To calibrate oQ per workload, we gave it, in place of its own texts, the 25 picking requests our own mask of that workload is picked on, prompt and answer as recorded (8,838 to 50,868 tokens), changing nothing else in oMLX. That helps oQ itself on four workloads of five at both levels, all but chat: oQ2.5e drifts 0.218 instead of 0.323 on the agent prompts and 0.067 instead of 0.100 on GSM8K, oQ3e 0.015 instead of 0.022 on GSM8K. With one calibration per workload on each side, oQ3e drifts less than our own mask at 40 hot on every request of every workload, and at 16 hot oQ2.5e drifts less on chat while no difference is shown on the other four. oQ level 2.5 stays at 7\% below the memory of uniform 3 bits whatever its target, so the third budget we registered, that of uniform 3 bits, was not tested.
+% src: results/oq_calib_confirm.json ("tests"; "not_tested"; "missed_memory"; "kl_to_bf16"), written by scripts/oq_calib_confirm.py through osaudit run --prereg; runs/2026-12-01_olmoe_oq_calib_kl/sizes.jsonl; runs/2026-12-01_olmoe_oq_calib_kl/calibration/ (scripts/oq_calibrate.py)
+
+\section{Qwen against BF16: the Exploratory Check}
+\label{app:qwenbf16}
+
+\paragraph{Qwen against BF16.} For Qwen3-30B-A3B we registered the same check before its BF16 weights were downloaded (\texttt{prereg/qwen\_bf16.md}): the 25 comparisons of Section~\ref{sec:confirm}, now against the BF16 model on the same 75 new requests per workload, and uniform 3 bits made once from BF16, every expert matrix at 3 bits from the BF16 weights and every other module as in the 4-bit file, at the memory of uniform 3 bits to the byte. The BF16 weights do not fit the laptop: the reference and every variant that needs those weights were computed on a rented NVIDIA H200 with MLX's CUDA backend, the tiers and their partners on the laptop against the same reference files, so that both sides of each comparison come from one machine; the same 4-bit model differs between the two machines by a KL of 0.001--0.006 per workload, measured on two requests per workload. A check before the long run therefore compares means over a few requests, not single requests, which differ by up to a quarter in either direction; it was changed to that, as an amendment before any registered data, after the per-request version failed. One amendment, moving the tiers to the laptop when the rented hours ran short, was made after part of the data had been seen, so we report this test as exploratory. Every predicted comparison holds against BF16 (Table~\ref{tab:qwenbf16}), but the own mask's lead over uniform 3 bits requantized from the 4-bit file falls from 1.3--8.8 to 1.18--1.98 times. Against uniform 3 bits made from BF16, rounded once, the own mask at 64 hot drifts less on MBPP, GSM8K and the agent prompts (1.27, 1.38 and 1.53 times), and no difference is shown on chat and HumanEval; rounding twice costs the uniform baseline 25\% to 44\% more KL on every workload.
+% src: results/qwen_bf16_explore.json ("tests"; "hypotheses"; "kl_to_bf16_new_requests"), written by scripts/qwen_bf16_confirm.py through osaudit run --explore explore/qwen_bf16.md; runs/2026-12-01_qwen_backend_noise/results.jsonl (4-bit row); runs/2026-12-01_qwen_bf16_kl100/sizes.jsonl; results/kl100_confirm.json ("tests")
+
+\section{Masks per Request}
+\label{sec:request}
+
+We started from a broader question, whether the expert set of one answer can be predicted from its prompt. On OLMoE it cannot do better than the workload's mask (Appendix~\ref{sec:sets}), and this moved the study to workload masks. On Qwen, blending the prompt's routing into the workload's mask closes about half of the gap to the answer's own mask on chat and math word problems, but not on code or agent prompts, and switching experts per request costs seconds on the laptop.
+
+A server does not know the workload of a request, and one workload's requests differ. We test both on Qwen with the 4/2 layer, switching hot experts in place between requests (only the experts that change are read from the checkpoint, and the ones that leave are requantized to 2 bits; a switch scores exactly as a fresh load). The workload is easy to recognize: the nearest workload centroid of the prompt's prefill routing names it for 92.0\% of the evaluated requests, and of character trigrams of the prompt text for 93.6\%. For the request itself, the \emph{blend} mask takes, per layer, the experts with the largest share of the workload's answers plus $\lambda$ times their share while reading this prompt, with $\lambda$ per workload and budget picked on the picking requests; the \emph{answer} mask, the experts this request's own answer uses most, is a ceiling, not a method.
+% src: runs/2026-11-27_qwen_e4_estimate/summary.md ("Which set: nearest centroid"); runs/2026-11-27_qwen_e4_kl/run.log ("swap check", "own vs kl_eval.py: largest difference 0")
+
+Table~\ref{tab:request} shows KL. The blend closes 47--51\% of the gap between the workload's mask and the ceiling on chat (25 of 25 requests drift less at 64 hot, $p < 0.0001$; 21 of 25 at 32 hot, $p = 0.003$) and 38--47\% on GSM8K ($p \le 0.03$, Holm over the table). On the code sets and the agent prompts it is not significantly better, and on MBPP at 32 hot it is worse on average (8 of 25 requests drift less). The agent's own mask is already close to the ceiling at 64 hot (0.0153 against 0.0143). A switch to the blend moves 3.5--9.7 experts per layer on chat, code and GSM8K and takes 1.5--4.7~s on the laptop, against 10.1~s on average for a whole answer; on the agent prompts 0.4--0.5 experts and 0.4~s. A mask per request therefore pays where answers spread over many experts, chat above all, and costs a noticeable delay per request.
+% src: runs/2026-11-27_qwen_e4_kl_summary.md (scripts/e4_summary.py); answer time: runs/2026-11-26_qwen/outputs.jsonl (prefill_s + decode_s, 10.1 s on average)
+
+The blend's $\lambda$ was picked on a cheaper proxy, the share of an answer's expert choices that fall into the hot set, and the proxy misranks: on it the blend gains significantly on HumanEval and MBPP and not on GSM8K, the reverse of KL. Choosing masks by coverage without the model is not enough. Predicting the mask from the prompt with a small model, as DEP~\cite{koo2026dynamic} does for pruning, could close more of the gap; here the predictor would choose which experts stay at 4 bits.
+% src: runs/2026-11-27_qwen_e4_estimate/summary.md (coverage pairs, Holm over 50 rows)
+
+\begin{table}[t]
+\centering
+\small
+\caption{Qwen3-30B-A3B, 4/2 with the hot set chosen per request: mean $\mathrm{KL}(\text{4-bit}\,\|\,\text{variant})$ on each workload's 25 evaluated requests. own: the workload's mask; blend: own shares plus $\lambda$ times the prompt's routing shares; answer: the answer's own mask (ceiling). Gap closed $=(\text{own}-\text{blend})/(\text{own}-\text{answer})$; $p$: blend against own, sign-flip test, Holm over the table.}
+\label{tab:request}
+\begin{tabular}{rlrrrrrr}
+\toprule
+hot & workload & own & blend & answer & gap closed & $p$ & switch (s) \\
+\midrule
+64 & chat & 0.080 & 0.047 & 0.016 & 51\% & $<$0.0001 & 3.5 \\
+64 & HumanEval & 0.018 & 0.016 & 0.006 & 17\% & 0.73 & 3.9 \\
+64 & MBPP & 0.019 & 0.017 & 0.012 & 22\% & 0.73 & 2.5 \\
+64 & GSM8K & 0.012 & 0.010 & 0.006 & 47\% & 0.027 & 2.4 \\
+64 & agent & 0.015 & 0.015 & 0.014 & 42\% & 0.73 & 0.4 \\
+\midrule
+32 & chat & 0.209 & 0.144 & 0.072 & 47\% & 0.003 & 4.7 \\
+32 & HumanEval & 0.040 & 0.036 & 0.022 & 20\% & 0.09 & 1.5 \\
+32 & MBPP & 0.052 & 0.055 & 0.045 & $-$50\% & 0.46 & 3.5 \\
+32 & GSM8K & 0.044 & 0.038 & 0.028 & 38\% & 0.018 & 1.5 \\
+32 & agent & 0.080 & 0.077 & 0.071 & 28\% & 0.09 & 0.4 \\
+\bottomrule
+\end{tabular}
+% src: runs/2026-11-27_qwen_e4_kl_summary.md
+\end{table}
+
+\section{The First Two-Bank Layer}
+\label{app:impl}
+
+MLX stores the experts of a layer as one quantized table with one bit width. We split each layer into two tables, the hot experts with their original 4-bit weights and the cold ones requantized. A first version mapped global expert ids to the two banks and called \texttt{gather\_qmm} once per bank over all slots. It saved memory (on OLMoE the expert tables shrink from 3.62~GB to 2.42~GB with 16 of 64 experts hot) but decoded at 82.4--87.4 tokens per second against 138.2--147.6 for uniform 4, 3 and 2 bits, because bit width barely changes speed: decoding is bound by kernel launches and index work per layer, not bytes. \citet{sakthivel2026launch} report a similar bound for OLMoE in PyTorch on an A100, where a forward pass waits on about a thousand small kernel launches of the per-expert dispatch loop rather than on arithmetic.
+% src: runs/2026-11-26_e3_summary.md, speed table (runs/2026-11-26_e3_speed/speed.jsonl)
+
+\end{document}

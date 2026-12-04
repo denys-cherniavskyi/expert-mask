@@ -1,0 +1,119 @@
+{
+ "prereg": "prereg/agent_latency.md",
+ "alpha": 0.05,
+ "m": 3,
+ "correction": "holm",
+ "passes": [
+  {
+   "variant": "4-bit",
+   "first_token_s": 5.304890371684451,
+   "whole_answer_s": 13.793263354920782,
+   "prefill_tps": 265.699548117774,
+   "decode_tps": 42.32096732617336,
+   "weights_gb": 17.18094644,
+   "peak_gb": 18.058733264,
+   "bits_per_weight": 4.5
+  },
+  {
+   "variant": "4/2 hot=64 mask=set:agent",
+   "first_token_s": 7.373866086481139,
+   "whole_answer_s": 15.143795983199961,
+   "prefill_tps": 184.32073335820417,
+   "decode_tps": 46.22902720907076,
+   "weights_gb": 13.557239816,
+   "peak_gb": 14.3894256,
+   "bits_per_weight": 3.5
+  },
+  {
+   "variant": "all-3bit",
+   "first_token_s": 4.988687441677321,
+   "whole_answer_s": 14.005798371632117,
+   "prefill_tps": 272.52026303432945,
+   "decode_tps": 39.830187468861794,
+   "weights_gb": 13.557067784,
+   "peak_gb": 14.434854608,
+   "bits_per_weight": 3.5
+  },
+  {
+   "variant": "4-bit",
+   "first_token_s": 4.943069636516738,
+   "whole_answer_s": 13.349615544837434,
+   "prefill_tps": 274.9523534779095,
+   "decode_tps": 42.72450698375902,
+   "weights_gb": 17.18094644,
+   "peak_gb": 18.058733264,
+   "bits_per_weight": 4.5
+  }
+ ],
+ "disaster": false,
+ "problems": [],
+ "tests": [
+  {
+   "hypothesis": "L1",
+   "measure": "first_token",
+   "mask": "4/2 hot=64 mask=set:agent",
+   "other": "4-bit",
+   "prompts": 25,
+   "mask_s": 7.373866086481139,
+   "other_s": 5.304890371684451,
+   "mean_difference_s": 2.0689757147966885,
+   "relative": 0.39001290692831625,
+   "mask_slower_in": 24,
+   "p": 9.99990000099999e-06,
+   "predicted": "mask slower",
+   "p_holm": 2.999970000299997e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "L2",
+   "measure": "first_token",
+   "mask": "4/2 hot=64 mask=set:agent",
+   "other": "all-3bit",
+   "prompts": 25,
+   "mask_s": 7.373866086481139,
+   "other_s": 4.988687441677321,
+   "mean_difference_s": 2.385178644803818,
+   "relative": 0.4781174753257064,
+   "mask_slower_in": 25,
+   "p": 9.99990000099999e-06,
+   "predicted": "mask slower",
+   "p_holm": 2.999970000299997e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "L3",
+   "measure": "whole_answer",
+   "mask": "4/2 hot=64 mask=set:agent",
+   "other": "4-bit",
+   "prompts": 25,
+   "mask_s": 15.143795983199961,
+   "other_s": 13.793263354920782,
+   "mean_difference_s": 1.3505326282791794,
+   "relative": 0.09791248042816303,
+   "mask_slower_in": 24,
+   "p": 0.0006099939000609993,
+   "predicted": "mask slower",
+   "p_holm": 0.0006099939000609993,
+   "verdict": "confirmed"
+  }
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/agent_latency_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-12-01_qwen_agent_latency",
+    "sha256": "fda9d03ff628fd6b684000b7a7ca99f10b49af4ed4da3812e104f27ccad56f97"
+   }
+  ],
+  "commit": "9855008237880b10217466b4f002b78ecee89bb2",
+  "now": "2026-12-02T03:43:37+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/agent_latency.md",
+  "osaudit": "0.7.0"
+ }
+}

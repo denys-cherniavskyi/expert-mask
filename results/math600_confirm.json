@@ -1,0 +1,105 @@
+{
+ "prereg": "prereg/math600.md",
+ "alpha": 0.05,
+ "m": 3,
+ "correction": "holm",
+ "missing": [],
+ "solved": {
+  "4-bit": 239,
+  "all-3bit": 207,
+  "math mask 64 hot": 240,
+  "gsm8k mask 64 hot": 230,
+  "72:24": 238,
+  "88:21": 242
+ },
+ "four_bit_share": {
+  "200-599": 0.5975,
+  "0-199": 0.605
+ },
+ "disaster": false,
+ "tests": [
+  {
+   "hypothesis": "H1",
+   "first": "all-3bit",
+   "second": "4-bit",
+   "b": 14,
+   "c": 46,
+   "sided": "one",
+   "p": 2.1118522811339885e-05,
+   "predicted": "first fewer",
+   "p_holm": 6.335556843401965e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H4",
+   "first": "88:21",
+   "second": "all-3bit",
+   "b": 51,
+   "c": 16,
+   "sided": "two",
+   "p": 2.1689238760717064e-05,
+   "predicted": "first more",
+   "p_holm": 6.335556843401965e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H5",
+   "first": "math mask 64 hot",
+   "second": "gsm8k mask 64 hot",
+   "b": 29,
+   "c": 19,
+   "sided": "two",
+   "p": 0.19341265286193732,
+   "predicted": "first more",
+   "p_holm": 0.19341265286193732,
+   "verdict": "not confirmed"
+  }
+ ],
+ "non_inferiority": [
+  {
+   "hypothesis": "H2",
+   "variant": "88:21",
+   "b": 21,
+   "c": 18,
+   "difference": 0.0075,
+   "ci95": [
+    -0.023091661854171965,
+    0.03809166185417197
+   ],
+   "margin": -0.05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "H3",
+   "variant": "72:24",
+   "b": 21,
+   "c": 22,
+   "difference": -0.0025,
+   "ci95": [
+    -0.03463051470175976,
+    0.02963051470175976
+   ],
+   "margin": -0.05,
+   "verdict": "confirmed"
+  }
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/math600_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-11-27_qwen_math_more",
+    "sha256": "5b329f63ebee24ffabf0fe5f2db04257cbbc1f9b8c955dad83608dc26a745252"
+   }
+  ],
+  "commit": "88e3a6d3cd51d7edbb0f2db32afb30c5bb8f146b",
+  "now": "2026-11-30T03:14:55+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/math600.md",
+  "osaudit": "0.7.0"
+ }
+}

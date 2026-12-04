@@ -1,0 +1,165 @@
+{
+ "prereg": "prereg/inkling.md",
+ "alpha": 0.05,
+ "m": 2,
+ "correction": "holm",
+ "evaluated_per_set": {
+  "chat": 10,
+  "humaneval": 10,
+  "mbpp": 10,
+  "gsm8k": 10,
+  "agent": 10
+ },
+ "own_against_all_2bit": {
+  "chat": {
+   "own": 0.07217228896915913,
+   "all-2bit": 0.24083476215600969
+  },
+  "humaneval": {
+   "own": 0.02796615883708,
+   "all-2bit": 0.11732728220522404
+  },
+  "mbpp": {
+   "own": 0.041531385853886604,
+   "all-2bit": 0.16849781088531018
+  },
+  "gsm8k": {
+   "own": 0.010479707363992929,
+   "all-2bit": 0.06895186193287373
+  },
+  "agent": {
+   "own": 0.02263100929558277,
+   "all-2bit": 0.19629945755004882
+  }
+ },
+ "missing": [],
+ "disaster": false,
+ "problems": [],
+ "tests": [
+  {
+   "hypothesis": "I1",
+   "own": "4/2 hot=32 mask=set:{s}",
+   "other": "4/2 hot=32 mask=random",
+   "sets": [
+    "chat",
+    "humaneval",
+    "mbpp",
+    "gsm8k",
+    "agent"
+   ],
+   "requests": 50,
+   "kl_own": 0.03495611006394029,
+   "kl_other": 0.11608860820531845,
+   "mean_difference": -0.08113249814137817,
+   "own_lower_in": 50,
+   "p": 9.99990000099999e-06,
+   "predicted": "own lower",
+   "p_holm": 1.999980000199998e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "I2",
+   "own": "4/2 hot=32 mask=set:{s}",
+   "other": "4/2 hot=32 mask=all-sets",
+   "sets": [
+    "chat",
+    "gsm8k",
+    "agent"
+   ],
+   "requests": 30,
+   "kl_own": 0.035094335209578276,
+   "kl_other": 0.06606385353952646,
+   "mean_difference": -0.030969518329948188,
+   "own_lower_in": 27,
+   "p": 9.99990000099999e-06,
+   "predicted": "own lower",
+   "p_holm": 1.999980000199998e-05,
+   "verdict": "confirmed"
+  }
+ ],
+ "per_set": [
+  {
+   "hypothesis": "I1",
+   "set": "chat",
+   "requests": 10,
+   "mean_difference": -0.1145020242780447,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I1",
+   "set": "humaneval",
+   "requests": 10,
+   "mean_difference": -0.050149872340261935,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I1",
+   "set": "mbpp",
+   "requests": 10,
+   "mean_difference": -0.08732121959328651,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I1",
+   "set": "gsm8k",
+   "requests": 10,
+   "mean_difference": -0.03730264017358422,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I1",
+   "set": "agent",
+   "requests": 10,
+   "mean_difference": -0.11638673432171345,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I2",
+   "set": "chat",
+   "requests": 10,
+   "mean_difference": -0.04637628234922886,
+   "own_lower_in": 8,
+   "p_unadjusted": 0.013799862001379986
+  },
+  {
+   "hypothesis": "I2",
+   "set": "gsm8k",
+   "requests": 10,
+   "mean_difference": -0.004753797594457865,
+   "own_lower_in": 10,
+   "p_unadjusted": 0.002179978200217998
+  },
+  {
+   "hypothesis": "I2",
+   "set": "agent",
+   "requests": 10,
+   "mean_difference": -0.04177847504615784,
+   "own_lower_in": 9,
+   "p_unadjusted": 0.0042899571004289955
+  }
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/inkling_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-11-29_inkling_e3_kl",
+    "sha256": "b9aff23e329360edccfd99e4d1f0d1e63e64564bf706c8af58f20c21cdc5000a"
+   }
+  ],
+  "commit": "1d83e6ceb20c67591c879b6016c36665357d8ecd",
+  "now": "2026-11-30T22:11:35+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/inkling.md",
+  "osaudit": "0.7.0"
+ }
+}

@@ -1,0 +1,9 @@
+# Versions in use on the M1 Pro (macOS 14.1) where traces are recorded.
+mlx==0.32.4
+mlx-metal==0.32.4
+mlx-lm==0.32.2
+transformers==5.24.0
+huggingface_hub==2.4.0
+numpy==2.5.5
+sympy==1.14.0  # MATH answer equivalence (expert_mask/math_answer.py)
+pytest

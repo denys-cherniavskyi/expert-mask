@@ -1,0 +1,384 @@
+{
+ "prereg": "prereg/mask_bf16.md",
+ "alpha": 0.05,
+ "m": 15,
+ "correction": "holm",
+ "reference": {
+  "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe"
+ },
+ "missing": [],
+ "disaster": false,
+ "problems": [],
+ "equal_memory": [
+  {
+   "first": "bf16 4/2 hot=64 mask=set:chat",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 4/2 hot=64 mask=set:humaneval",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 4/2 hot=64 mask=set:mbpp",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 4/2 hot=64 mask=set:gsm8k",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 4/2 hot=64 mask=set:agent",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 all-3bit",
+   "second": "oQ3e",
+   "ratio": 1.0
+  },
+  {
+   "first": "bf16 4/2 hot=20 mask=set:chat",
+   "second": "oQ2.5e",
+   "ratio": 0.9978792959013872
+  },
+  {
+   "first": "bf16 4/2 hot=20 mask=set:humaneval",
+   "second": "oQ2.5e",
+   "ratio": 0.9978792959013872
+  },
+  {
+   "first": "bf16 4/2 hot=20 mask=set:mbpp",
+   "second": "oQ2.5e",
+   "ratio": 0.9978792959013872
+  },
+  {
+   "first": "bf16 4/2 hot=20 mask=set:gsm8k",
+   "second": "oQ2.5e",
+   "ratio": 0.9978792959013872
+  },
+  {
+   "first": "bf16 4/2 hot=20 mask=set:agent",
+   "second": "oQ2.5e",
+   "ratio": 0.9978792959013872
+  }
+ ],
+ "rebuilt_oq": {
+  "oQ3e": {
+   "now": 0.040788715941278496,
+   "first_rental": 0.040788715941278496,
+   "ratio": 1.0
+  },
+  "oQ2.5e": {
+   "now": 0.16016982551819334,
+   "first_rental": 0.16016982551819334,
+   "ratio": 1.0
+  }
+ },
+ "tests": [
+  {
+   "hypothesis": "M1",
+   "set": "chat",
+   "first": "bf16 4/2 hot=64 mask=set:chat",
+   "second": "bf16 all-3bit",
+   "requests": 75,
+   "kl_first": 0.08252869080286473,
+   "kl_second": 0.11263771541416645,
+   "ratio_second_to_first": 1.3648309977826107,
+   "mean_difference": -0.03010902461130172,
+   "first_less_in": 58,
+   "p": 0.005679943200567994,
+   "predicted": "none",
+   "p_holm": 0.022719772802271977,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M1",
+   "set": "humaneval",
+   "first": "bf16 4/2 hot=64 mask=set:humaneval",
+   "second": "bf16 all-3bit",
+   "requests": 75,
+   "kl_first": 0.02252568842105878,
+   "kl_second": 0.02147768395458115,
+   "ratio_second_to_first": 0.9534751414967689,
+   "mean_difference": 0.0010480044664776262,
+   "first_less_in": 40,
+   "p": 0.5520844791552084,
+   "predicted": "none",
+   "p_holm": 1.0,
+   "verdict": "no difference shown"
+  },
+  {
+   "hypothesis": "M1",
+   "set": "mbpp",
+   "first": "bf16 4/2 hot=64 mask=set:mbpp",
+   "second": "bf16 all-3bit",
+   "requests": 75,
+   "kl_first": 0.02567709275831779,
+   "kl_second": 0.0422834375500679,
+   "ratio_second_to_first": 1.6467377342152836,
+   "mean_difference": -0.016606344791750112,
+   "first_less_in": 72,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "M1",
+   "set": "gsm8k",
+   "first": "bf16 4/2 hot=64 mask=set:gsm8k",
+   "second": "bf16 all-3bit",
+   "requests": 75,
+   "kl_first": 0.02303875969101985,
+   "kl_second": 0.03729745009293159,
+   "ratio_second_to_first": 1.6189000880750344,
+   "mean_difference": -0.014258690401911736,
+   "first_less_in": 68,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "M1",
+   "set": "agent",
+   "first": "bf16 4/2 hot=64 mask=set:agent",
+   "second": "bf16 all-3bit",
+   "requests": 75,
+   "kl_first": 0.034895426134268444,
+   "kl_second": 0.08337689364949862,
+   "ratio_second_to_first": 2.389335878251958,
+   "mean_difference": -0.04848146751523018,
+   "first_less_in": 74,
+   "p": 9.99990000099999e-06,
+   "predicted": "first lower",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "M2",
+   "set": "chat",
+   "first": "bf16 4/2 hot=64 mask=set:chat",
+   "second": "oQ3e",
+   "requests": 75,
+   "kl_first": 0.08252869080286473,
+   "kl_second": 0.07395232259451101,
+   "ratio_second_to_first": 0.896080161639302,
+   "mean_difference": 0.008576368208353719,
+   "first_less_in": 44,
+   "p": 0.47090529094709055,
+   "predicted": "none",
+   "p_holm": 1.0,
+   "verdict": "no difference shown"
+  },
+  {
+   "hypothesis": "M2",
+   "set": "humaneval",
+   "first": "bf16 4/2 hot=64 mask=set:humaneval",
+   "second": "oQ3e",
+   "requests": 75,
+   "kl_first": 0.02252568842105878,
+   "kl_second": 0.014954170735582011,
+   "ratio_second_to_first": 0.6638718629172585,
+   "mean_difference": 0.007571517685476768,
+   "first_less_in": 26,
+   "p": 0.00010999890001099989,
+   "predicted": "none",
+   "p_holm": 0.0008799912000879991,
+   "verdict": "second lower"
+  },
+  {
+   "hypothesis": "M2",
+   "set": "mbpp",
+   "first": "bf16 4/2 hot=64 mask=set:mbpp",
+   "second": "oQ3e",
+   "requests": 75,
+   "kl_first": 0.02567709275831779,
+   "kl_second": 0.029897171867390472,
+   "ratio_second_to_first": 1.1643519049759103,
+   "mean_difference": -0.004220079109072686,
+   "first_less_in": 50,
+   "p": 0.00033999660003399966,
+   "predicted": "none",
+   "p_holm": 0.002379976200237998,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M2",
+   "set": "gsm8k",
+   "first": "bf16 4/2 hot=64 mask=set:gsm8k",
+   "second": "oQ3e",
+   "requests": 75,
+   "kl_first": 0.02303875969101985,
+   "kl_second": 0.02671205546086033,
+   "ratio_second_to_first": 1.1594398231113228,
+   "mean_difference": -0.0036732957698404787,
+   "first_less_in": 46,
+   "p": 0.004339956600433996,
+   "predicted": "none",
+   "p_holm": 0.02169978300216998,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M2",
+   "set": "agent",
+   "first": "bf16 4/2 hot=64 mask=set:agent",
+   "second": "oQ3e",
+   "requests": 75,
+   "kl_first": 0.034895426134268444,
+   "kl_second": 0.058427859048048654,
+   "ratio_second_to_first": 1.674370125850694,
+   "mean_difference": -0.023532432913780214,
+   "first_less_in": 71,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M3",
+   "set": "chat",
+   "first": "bf16 4/2 hot=20 mask=set:chat",
+   "second": "oQ2.5e",
+   "requests": 75,
+   "kl_first": 0.258405635477975,
+   "kl_second": 0.2566559522847335,
+   "ratio_second_to_first": 0.9932289278830737,
+   "mean_difference": 0.0017496831932415566,
+   "first_less_in": 46,
+   "p": 0.9248007519924801,
+   "predicted": "none",
+   "p_holm": 1.0,
+   "verdict": "no difference shown"
+  },
+  {
+   "hypothesis": "M3",
+   "set": "humaneval",
+   "first": "bf16 4/2 hot=20 mask=set:humaneval",
+   "second": "oQ2.5e",
+   "requests": 75,
+   "kl_first": 0.04700236522204553,
+   "kl_second": 0.05816831700038165,
+   "ratio_second_to_first": 1.237561487078079,
+   "mean_difference": -0.011165951778336118,
+   "first_less_in": 53,
+   "p": 0.00042999570004299955,
+   "predicted": "none",
+   "p_holm": 0.0025799742002579973,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M3",
+   "set": "mbpp",
+   "first": "bf16 4/2 hot=20 mask=set:mbpp",
+   "second": "oQ2.5e",
+   "requests": 75,
+   "kl_first": 0.08259576459725698,
+   "kl_second": 0.1143054594596227,
+   "ratio_second_to_first": 1.3839142965378979,
+   "mean_difference": -0.031709694862365724,
+   "first_less_in": 62,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M3",
+   "set": "gsm8k",
+   "first": "bf16 4/2 hot=20 mask=set:gsm8k",
+   "second": "oQ2.5e",
+   "requests": 75,
+   "kl_first": 0.0771865443388621,
+   "kl_second": 0.10609714304407437,
+   "ratio_second_to_first": 1.374554904003602,
+   "mean_difference": -0.028910598705212277,
+   "first_less_in": 59,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "first lower"
+  },
+  {
+   "hypothesis": "M3",
+   "set": "agent",
+   "first": "bf16 4/2 hot=20 mask=set:agent",
+   "second": "oQ2.5e",
+   "requests": 75,
+   "kl_first": 0.12316121488809585,
+   "kl_second": 0.26562225580215454,
+   "ratio_second_to_first": 2.1567037646023435,
+   "mean_difference": -0.14246104091405867,
+   "first_less_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "none",
+   "p_holm": 0.00014999850001499987,
+   "verdict": "first lower"
+  }
+ ],
+ "kl_to_bf16": {
+  "4-bit | chat": 0.08344188544899225,
+  "4-bit | humaneval": 0.017581202983128607,
+  "4-bit | mbpp": 0.03921506444613139,
+  "4-bit | gsm8k": 0.03798978089044491,
+  "4-bit | agent": 0.09949294775724411,
+  "4/2 hot=64 mask=set:chat | chat": 0.1442640126279245,
+  "4/2 hot=64 mask=set:humaneval | humaneval": 0.0350709730386734,
+  "4/2 hot=64 mask=set:mbpp | mbpp": 0.05333160070081552,
+  "4/2 hot=64 mask=set:gsm8k | gsm8k": 0.04678070498940845,
+  "4/2 hot=64 mask=set:agent | agent": 0.10528971994916599,
+  "oQ3e | chat": 0.07395232259451101,
+  "oQ3e | humaneval": 0.014954170735582011,
+  "oQ3e | mbpp": 0.029897171867390472,
+  "oQ3e | gsm8k": 0.02671205546086033,
+  "oQ3e | agent": 0.058427859048048654,
+  "oQ2.5e | chat": 0.2566559522847335,
+  "oQ2.5e | humaneval": 0.05816831700038165,
+  "oQ2.5e | mbpp": 0.1143054594596227,
+  "oQ2.5e | gsm8k": 0.10609714304407437,
+  "oQ2.5e | agent": 0.26562225580215454,
+  "bf16 4/2 hot=64 mask=set:chat | chat": 0.08252869080286473,
+  "bf16 4/2 hot=64 mask=set:humaneval | humaneval": 0.02252568842105878,
+  "bf16 4/2 hot=64 mask=set:mbpp | mbpp": 0.02567709275831779,
+  "bf16 4/2 hot=64 mask=set:gsm8k | gsm8k": 0.02303875969101985,
+  "bf16 4/2 hot=64 mask=set:agent | agent": 0.034895426134268444,
+  "bf16 4/2 hot=20 mask=set:chat | chat": 0.258405635477975,
+  "bf16 4/2 hot=20 mask=set:humaneval | humaneval": 0.04700236522204553,
+  "bf16 4/2 hot=20 mask=set:mbpp | mbpp": 0.08259576459725698,
+  "bf16 4/2 hot=20 mask=set:gsm8k | gsm8k": 0.0771865443388621,
+  "bf16 4/2 hot=20 mask=set:agent | agent": 0.12316121488809585,
+  "bf16 all-3bit | chat": 0.11263771541416645,
+  "bf16 all-3bit | humaneval": 0.02147768395458115,
+  "bf16 all-3bit | mbpp": 0.0422834375500679,
+  "bf16 all-3bit | gsm8k": 0.03729745009293159,
+  "bf16 all-3bit | agent": 0.08337689364949862
+ },
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/mask_bf16_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-12-01_qwen_mask_bf16_kl",
+    "sha256": "5dc5f4ff85288f6dd82ff04d8945484e30b2c04393c640a8ac5e216d0be4656e"
+   },
+   {
+    "path": "runs/2026-12-01_qwen_mask_bf16",
+    "sha256": "cdea397e3d2f3b6e705884a97374ba4e7b49104a4feabdd51aa32dbab3d08ede"
+   }
+  ],
+  "commit": "7611b1580a1f2d93c22dbefcf9d280a8692f0b05",
+  "now": "2026-12-02T01:07:38+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/mask_bf16.md",
+  "osaudit": "0.7.0"
+ }
+}

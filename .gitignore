@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Traces and downloaded data stay local; small summaries (meta.json, outputs.jsonl, report.md) are committed.
+runs/**/traces/
+data/raw/
+
+# LaTeX build output
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.pdf
+!paper/squeeze-or-drop.pdf
+runs/**/reference/
+
+# Public copies built by scripts/export_release.py (open/: the public repository and dataset, each with its own git)
+build/
+open/
+
+# Quantized checkpoints made here (scripts/v07_oq_olmoe.sh)
+models/

@@ -1,0 +1,411 @@
+{
+ "prereg": "prereg/mask_bootstrap.md",
+ "alpha": 0.05,
+ "m": 5,
+ "correction": "holm",
+ "spread": {
+  "chat": {
+   "resampled": {
+    "4/2 hot=64 mask=boot1:chat": 0.0672239228648444,
+    "4/2 hot=64 mask=boot2:chat": 0.07179839674383402,
+    "4/2 hot=64 mask=boot3:chat": 0.06320586315821856,
+    "4/2 hot=64 mask=boot4:chat": 0.0626509248962005
+   },
+   "paper_mask": 0.0643071075839301,
+   "uniform_3": 0.1341086613635222,
+   "largest_over_smallest": 1.1460069721682318,
+   "largest_over_paper": 1.1164923978290688,
+   "overlap_with_paper": [
+    0.9192708333333334,
+    0.8974609375,
+    0.943359375,
+    0.94921875
+   ]
+  },
+  "humaneval": {
+   "resampled": {
+    "4/2 hot=64 mask=boot1:humaneval": 0.01830748172690316,
+    "4/2 hot=64 mask=boot2:humaneval": 0.019926822945708408,
+    "4/2 hot=64 mask=boot3:humaneval": 0.018459736523994554,
+    "4/2 hot=64 mask=boot4:humaneval": 0.019316977730874593
+   },
+   "paper_mask": 0.019973064740770496,
+   "uniform_3": 0.02609958974411711,
+   "largest_over_smallest": 1.088452428518642,
+   "largest_over_paper": 0.997684792210797,
+   "overlap_with_paper": [
+    0.9602864583333334,
+    0.9720052083333334,
+    0.9690755208333334,
+    0.9609375
+   ]
+  },
+  "mbpp": {
+   "resampled": {
+    "4/2 hot=64 mask=boot1:mbpp": 0.019683931979040305,
+    "4/2 hot=64 mask=boot2:mbpp": 0.015969065499181548,
+    "4/2 hot=64 mask=boot3:mbpp": 0.017789759611090025,
+    "4/2 hot=64 mask=boot4:mbpp": 0.016415721196681263
+   },
+   "paper_mask": 0.01744941543787718,
+   "uniform_3": 0.05205440868933996,
+   "largest_over_smallest": 1.2326289212132766,
+   "largest_over_paper": 1.128056813657648,
+   "overlap_with_paper": [
+    0.9544270833333334,
+    0.955078125,
+    0.9684244791666666,
+    0.966796875
+   ]
+  },
+  "gsm8k": {
+   "resampled": {
+    "4/2 hot=64 mask=boot1:gsm8k": 0.011643155282363295,
+    "4/2 hot=64 mask=boot2:gsm8k": 0.013838137337006628,
+    "4/2 hot=64 mask=boot3:gsm8k": 0.011731809036185344,
+    "4/2 hot=64 mask=boot4:gsm8k": 0.014794333797569077
+   },
+   "paper_mask": 0.01288609330697606,
+   "uniform_3": 0.05367263489713271,
+   "largest_over_smallest": 1.2706464389407477,
+   "largest_over_paper": 1.148085260996827,
+   "overlap_with_paper": [
+    0.9703776041666666,
+    0.9612630208333334,
+    0.9557291666666666,
+    0.955078125
+   ]
+  },
+  "agent": {
+   "resampled": {
+    "4/2 hot=64 mask=boot1:agent": 0.01405017415061593,
+    "4/2 hot=64 mask=boot2:agent": 0.015172422851125399,
+    "4/2 hot=64 mask=boot3:agent": 0.014535455939670403,
+    "4/2 hot=64 mask=boot4:agent": 0.015008811205625534
+   },
+   "paper_mask": 0.014889248373607795,
+   "uniform_3": 0.13145534108082454,
+   "largest_over_smallest": 1.0798743623017848,
+   "largest_over_paper": 1.019018722128348,
+   "overlap_with_paper": [
+    0.9830729166666666,
+    0.982421875,
+    0.9755859375,
+    0.9739583333333334
+   ]
+  }
+ },
+ "bootstrap": {
+  "chat": {
+   "64": {
+    "paper_mask_held": 0.8489525631894864,
+    "overlap": {
+     "mean": 0.9294251302083334,
+     "p2.5": 0.8889485677083334,
+     "p97.5": 0.9563883463541667,
+     "min": 0.8512369791666666
+    },
+    "held": {
+     "mean": 0.8381692446387121,
+     "p2.5": 0.8182137361113554,
+     "p97.5": 0.8502960335664838,
+     "min": 0.7942755959917467
+    },
+    "kl_masks_overlap": [
+     0.9192708333333334,
+     0.8974609375,
+     0.943359375,
+     0.94921875
+    ]
+   },
+   "32": {
+    "paper_mask_held": 0.5862034761544684,
+    "overlap": {
+     "mean": 0.89378515625,
+     "p2.5": 0.8352864583333334,
+     "p97.5": 0.931640625,
+     "min": 0.7877604166666666
+    },
+    "held": {
+     "mean": 0.5753618633058418,
+     "p2.5": 0.5567124976369887,
+     "p97.5": 0.5869560425862261,
+     "min": 0.5420634327483324
+    },
+    "kl_masks_overlap": null
+   }
+  },
+  "humaneval": {
+   "64": {
+    "paper_mask_held": 0.8512002324344723,
+    "overlap": {
+     "mean": 0.9619052734375,
+     "p2.5": 0.9440104166666666,
+     "p97.5": 0.9739583333333334,
+     "min": 0.927734375
+    },
+    "held": {
+     "mean": 0.8491407313537807,
+     "p2.5": 0.8429101910937286,
+     "p97.5": 0.8546466443881228,
+     "min": 0.8400310484424317
+    },
+    "kl_masks_overlap": [
+     0.9602864583333334,
+     0.9720052083333334,
+     0.9690755208333334,
+     0.9609375
+    ]
+   },
+   "32": {
+    "paper_mask_held": 0.6048304128928228,
+    "overlap": {
+     "mean": 0.9482799479166666,
+     "p2.5": 0.9277180989583333,
+     "p97.5": 0.96484375,
+     "min": 0.9088541666666666
+    },
+    "held": {
+     "mean": 0.6019312787326746,
+     "p2.5": 0.5952517003739536,
+     "p97.5": 0.6079647510120764,
+     "min": 0.5896388688760807
+    },
+    "kl_masks_overlap": null
+   }
+  },
+  "mbpp": {
+   "64": {
+    "paper_mask_held": 0.8448309717398169,
+    "overlap": {
+     "mean": 0.9583753255208333,
+     "p2.5": 0.9375,
+     "p97.5": 0.9733072916666666,
+     "min": 0.9212239583333334
+    },
+    "held": {
+     "mean": 0.842236706826913,
+     "p2.5": 0.838459779727134,
+     "p97.5": 0.8445964960102884,
+     "min": 0.8354568762498684
+    },
+    "kl_masks_overlap": [
+     0.9544270833333334,
+     0.955078125,
+     0.9684244791666666,
+     0.966796875
+    ]
+   },
+   "32": {
+    "paper_mask_held": 0.5843101219608462,
+    "overlap": {
+     "mean": 0.9233040364583333,
+     "p2.5": 0.8821614583333334,
+     "p97.5": 0.951171875,
+     "min": 0.84375
+    },
+    "held": {
+     "mean": 0.5812528446841122,
+     "p2.5": 0.5764495760314704,
+     "p97.5": 0.583997391721924,
+     "min": 0.5698885314703716
+    },
+    "kl_masks_overlap": null
+   }
+  },
+  "gsm8k": {
+   "64": {
+    "paper_mask_held": 0.8851788243937634,
+    "overlap": {
+     "mean": 0.9610543619791665,
+     "p2.5": 0.9427083333333334,
+     "p97.5": 0.9739583333333334,
+     "min": 0.9225260416666666
+    },
+    "held": {
+     "mean": 0.8825904070099954,
+     "p2.5": 0.8778080270529774,
+     "p97.5": 0.885403011358137,
+     "min": 0.8712475913314328
+    },
+    "kl_masks_overlap": [
+     0.9703776041666666,
+     0.9612630208333334,
+     0.9557291666666666,
+     0.955078125
+    ]
+   },
+   "32": {
+    "paper_mask_held": 0.6380113471386337,
+    "overlap": {
+     "mean": 0.9334954427083334,
+     "p2.5": 0.8964680989583333,
+     "p97.5": 0.9557291666666666,
+     "min": 0.8723958333333334
+    },
+    "held": {
+     "mean": 0.6344557800346672,
+     "p2.5": 0.6281582394887463,
+     "p97.5": 0.6382587305986697,
+     "min": 0.6218822040087284
+    },
+    "kl_masks_overlap": null
+   }
+  },
+  "agent": {
+   "64": {
+    "paper_mask_held": 0.9547659134418159,
+    "overlap": {
+     "mean": 0.9744625651041667,
+     "p2.5": 0.9619140625,
+     "p97.5": 0.9837239583333334,
+     "min": 0.9541015625
+    },
+    "held": {
+     "mean": 0.9537714444026619,
+     "p2.5": 0.9509052354682301,
+     "p97.5": 0.9556409723171825,
+     "min": 0.9490704339304435
+    },
+    "kl_masks_overlap": [
+     0.9830729166666666,
+     0.982421875,
+     0.9755859375,
+     0.9739583333333334
+    ]
+   },
+   "32": {
+    "paper_mask_held": 0.7569141758588207,
+    "overlap": {
+     "mean": 0.9643821614583333,
+     "p2.5": 0.9453125,
+     "p97.5": 0.978515625,
+     "min": 0.8984375
+    },
+    "held": {
+     "mean": 0.7552743348745384,
+     "p2.5": 0.7517973397118145,
+     "p97.5": 0.7570910927742832,
+     "min": 0.7483809274199675
+    },
+    "kl_masks_overlap": null
+   }
+  }
+ },
+ "resamples": 1000,
+ "missing": [],
+ "disaster": false,
+ "problems": [],
+ "tests": [
+  {
+   "hypothesis": "S1",
+   "set": "chat",
+   "worst": "4/2 hot=64 mask=boot2:chat",
+   "other": "all-3bit",
+   "requests": 75,
+   "kl_worst": 0.07179839674383402,
+   "kl_other": 0.1341086613635222,
+   "ratio_other_to_worst": 1.867850362202403,
+   "mean_difference": -0.062310264619688194,
+   "worst_lower_in": 65,
+   "p": 9.99990000099999e-06,
+   "predicted": "resampled lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "S2",
+   "set": "humaneval",
+   "worst": "4/2 hot=64 mask=boot2:humaneval",
+   "other": "all-3bit",
+   "requests": 75,
+   "kl_worst": 0.019926822945708408,
+   "kl_other": 0.02609958974411711,
+   "ratio_other_to_worst": 1.3097717491256236,
+   "mean_difference": -0.006172766798408702,
+   "worst_lower_in": 55,
+   "p": 9.99990000099999e-06,
+   "predicted": "resampled lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "S3",
+   "set": "mbpp",
+   "worst": "4/2 hot=64 mask=boot1:mbpp",
+   "other": "all-3bit",
+   "requests": 75,
+   "kl_worst": 0.019683931979040305,
+   "kl_other": 0.05205440868933996,
+   "ratio_other_to_worst": 2.6445127297111237,
+   "mean_difference": -0.03237047671029965,
+   "worst_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "resampled lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "S4",
+   "set": "gsm8k",
+   "worst": "4/2 hot=64 mask=boot4:gsm8k",
+   "other": "all-3bit",
+   "requests": 75,
+   "kl_worst": 0.014794333797569077,
+   "kl_other": 0.05367263489713271,
+   "ratio_other_to_worst": 3.62791833897596,
+   "mean_difference": -0.03887830109956364,
+   "worst_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "resampled lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  },
+  {
+   "hypothesis": "S5",
+   "set": "agent",
+   "worst": "4/2 hot=64 mask=boot2:agent",
+   "other": "all-3bit",
+   "requests": 75,
+   "kl_worst": 0.015172422851125399,
+   "kl_other": 0.13145534108082454,
+   "ratio_other_to_worst": 8.66409685326388,
+   "mean_difference": -0.11628291822969913,
+   "worst_lower_in": 75,
+   "p": 9.99990000099999e-06,
+   "predicted": "resampled lower",
+   "p_holm": 4.9999500004999955e-05,
+   "verdict": "confirmed"
+  }
+ ],
+ "confirmed_on": [
+  "chat",
+  "humaneval",
+  "mbpp",
+  "gsm8k",
+  "agent"
+ ],
+ "provenance": {
+  "schema": "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/provenance-v1.json",
+  "command": [
+   "python",
+   "scripts/mask_bootstrap_confirm.py"
+  ],
+  "cwd": ".",
+  "inputs": [
+   {
+    "path": "runs/2026-12-01_qwen_mask_bootstrap",
+    "sha256": "8ebb9bf7fc798750ce37e64e08b81b5bfbc0d41a195cb1e8d909eea8bfdcd330"
+   },
+   {
+    "path": "runs/2026-12-01_qwen_mask_bootstrap_kl",
+    "sha256": "430884de7cc861ed94ce0a5b8cdbf7d19265c162496867ba25d0d649e329dfb7"
+   }
+  ],
+  "commit": "08d621f1da3a1210a4d38266a721f8e216227885",
+  "now": "2026-12-01T22:32:02+00:00",
+  "mode": "confirmatory",
+  "study": "prereg/mask_bootstrap.md",
+  "osaudit": "0.7.0"
+ }
+}
